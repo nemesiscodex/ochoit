@@ -4,47 +4,67 @@
 
 # Ochoit
 
-Ochoit is a browser-based 8-bit music workstation for sketching NES-inspired loops with five voices: two pulse channels, triangle, noise, and PCM samples.
+Ochoit is a simulator of 8-bit game sound hardware that you can play like an instrument. Pick a machine, play its real
+sound chip from your computer keys or a MIDI keyboard, record loops, and share the song as a link.
 
-![Ochoit demo](docs/assets/ochoit-demo.gif)
+![The Game Boy studio](docs/assets/studio-gameboy.png)
 
-[Run locally](docs/running-locally.md)
+[Run it locally](docs/running-locally.md) · [Add a machine](docs/adding-a-machine.md) · https://ochoit.nemesiscodex.org
 
-## Why I Built It
+## Machines
 
-I got inspired by [8bitcn](https://www.8bitcn.com) and [soundcn](https://www.soundcn.xyz) and started wondering how 8-bit music was actually made and [how the old console sound hardware worked](https://www.youtube.com/watch?v=q_3d1x2VPxk).
+| Machine | Chip | Voices |
+| --- | --- | --- |
+| NES (1985) | 2A03 | Two pulses, triangle, noise, 1-bit samples |
+| Game Boy (1989) | DMG-CPU | Two pulses, a wave you draw, noise, in stereo |
+
+Each chip is emulated through its registers, so you get its limits too. The NES triangle has no volume. High notes drift
+out of tune, because the chip's pitch steps are coarse up there. A loud NES sample makes the triangle quieter. The row of
+numbers under the notes shows the registers changing as you play.
+
+## What you can do
+
+- Play live from a MIDI keyboard, with velocity, pitch wheel, sustain pedal and drum pads on channel 10.
+- Record over a running loop, one voice at a time, and undo a take.
+- Draw notes with the mouse, a finger or the keyboard.
+- Record a sound with the microphone and hear it crushed to 1-bit samples on the NES.
+- Draw your own waves on the Game Boy.
+- Export a WAV, save a file, or copy a link that holds the whole song.
+
+Songs and links from the first version of Ochoit still open, as NES songs.
+
+## Keys
+
+| Key | Does |
+| --- | --- |
+| `A` to `P` | Play notes |
+| `Z` `X` | Octave down, up |
+| `1` to `5` | Pick a voice |
+| `Space` | Play or stop |
+| `R` | Record |
+| Arrows, `Enter` | Move over the notes, add or remove one |
+| `Alt` + arrows | Move the selected notes |
+| `Shift` + left, right | Change their length |
+| `⌘Z` `⌘A` `⌘D` | Undo, select all, repeat |
+
+Web MIDI works in Chrome, Edge and Firefox. Safari does not have it.
+
+## Why I built it
+
+I got inspired by [8bitcn](https://www.8bitcn.com) and [soundcn](https://www.soundcn.xyz) and started wondering how 8-bit
+music was actually made and [how the old console sound hardware worked](https://www.youtube.com/watch?v=q_3d1x2VPxk).
 
 ![NES audio setup](docs/assets/old-school-sample.png)
 
-That led me to the NES audio setup: five voices, with the first two handling pulse waves, the third using a triangle wave, the fourth generating noise, and the fifth acting as a sampler. Once I understood that layout, building a browser sequencer around it sounded fun.
-
-So Ochoit became a fully browser-based workstation where you can sketch your own retro-flavored loops, record or import tiny PCM sounds, export a WAV, or share a link to a song on social media.
-
-The PCM channel was especially fun to explore. I was a little disappointed that it was not used more often in NES game music, but that made me want to lean into it. Part of that inspiration came from Charlie Puth building musical ideas out of everyday sounds, like the spoon-and-mug bit on [The Tonight Show](https://www.youtube.com/watch?v=6gTmyhRM6k0). So yes, you can do that here too.
-
-## Feature Highlights
-
-- Five-voice workstation with pulse I, pulse II, triangle, noise, and PCM tracks
-- Microphone recorder for short sample capture
-- Trim controls and base-note mapping for PCM clips
-- Example songs for fast onboarding
-- Shareable song links and a text-based song DSL
+The sample channel was especially fun to explore. Part of that came from Charlie Puth building musical ideas out of
+everyday sounds, like the spoon-and-mug bit on [The Tonight Show](https://www.youtube.com/watch?v=6gTmyhRM6k0). So yes,
+you can do that here too.
 
 ## ochoit-lib
 
-This repo also includes [`ochoit-lib`](/Users/julio/personal/ochoit/packages/ochoit-lib/README.md), a browser-first TypeScript package for parsing and playing Ochoit DSL songs in your own projects.
-
-Install it with:
-
-```bash
-npm install ochoit-lib
-```
-
-Use `ochoit-lib/web` for browser playback and `ochoit-lib` for core parsing/serialization helpers.
-
-You can create/export DSL songs from the Ochoit app here:
-
-https://ochoit.nemesiscodex.org/
+[`ochoit-lib`](packages/ochoit-lib/README.md) on npm plays songs written in the first version's text format. This app now
+uses it only to read those old songs. Songs saved by this version have a new format that `ochoit-lib` does not read yet.
 
 ## Disclaimer
-This is just a fun project I just want to build for myself, and thanks to AI if you can think of it, you can probably build it too. This project was made entirely using codex (And Opus 4.6 to fix the sh*tty UI made by GPT-5.4).
+
+This is a fun project I build for myself. It is not affiliated with Nintendo.

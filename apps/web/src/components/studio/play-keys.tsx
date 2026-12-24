@@ -191,7 +191,8 @@ function Pads({ voice, held, press }: { voice: VoiceSpec; held: readonly number[
           {...press(pitch)}
         >
           <span className="font-label text-[11px] pointer-coarse:hidden">{letterByPitch.get(pitch) ?? " "}</span>
-          <span className="max-w-full truncate font-mono">{row.detail}</span>
+          <span className="font-mono max-sm:hidden">{row.detail}</span>
+          <span className="font-mono text-[12px] sm:hidden">{row.label}</span>
         </button>
       ))}
     </div>

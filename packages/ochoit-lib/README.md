@@ -15,11 +15,8 @@ Use:
 
 ## Get A DSL Song
 
-You can create and export songs from the Ochoit sequencer:
-
-https://ochoit.nemesiscodex.org/
-
-Use the app's DSL/share text as the input to this library.
+The library plays the text format of the first Ochoit. The current app at https://ochoit.nemesiscodex.org/ opens those
+songs but saves its own in a newer format, which this library does not read yet.
 
 ## Play A Song
 

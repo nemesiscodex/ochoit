@@ -23,4 +23,5 @@ pnpm run dev
 
 ## Notes
 
-- The app will ask you to click `Start Audio` once before playback, preview, or recording work.
+- Browsers only start sound after a click or a key press, so press Play once before using a MIDI keyboard.
+- Web MIDI needs Chrome, Edge or Firefox, and asks for permission the first time.

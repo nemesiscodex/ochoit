@@ -374,7 +374,7 @@ export function NoteRoll() {
       className="relative min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain [scrollbar-color:var(--screen-edge)_transparent] [scrollbar-width:thin]"
       style={getVoiceStyle(studio.spec, voice.id)}
     >
-      <div className="flex min-w-[calc(var(--steps)*14px+var(--roll-keys))] pointer-coarse:min-w-[calc(var(--steps)*24px+var(--roll-keys))]" style={getWidthVars(steps)}>
+      <div className="flex min-w-[calc(var(--steps)*7px+var(--roll-keys))] pointer-coarse:min-w-[calc(var(--steps)*24px+var(--roll-keys))]" style={getWidthVars(steps)}>
         <RowLabels voice={voice} rowHeight={rowHeight} held={held} />
         <div
           ref={gridRef}
@@ -496,7 +496,7 @@ const RollNote = memo(function RollNote({
       data-at={note.at}
       data-selected={selected || undefined}
       className={cn(
-        "absolute z-[5] cursor-grab touch-none overflow-hidden rounded-[2px] bg-(--voice) pl-1 font-mono text-[10px] font-semibold text-voice-ink shadow-[inset_0_2px_0_rgb(255_255_255/0.32),inset_0_-2px_0_rgb(0_0_0/0.25)] active:cursor-grabbing",
+        "@container absolute z-[5] cursor-grab touch-none overflow-hidden rounded-[2px] bg-(--voice) font-mono text-[10px] font-semibold text-voice-ink shadow-[inset_0_2px_0_rgb(255_255_255/0.32),inset_0_-2px_0_rgb(0_0_0/0.25)] active:cursor-grabbing",
         "after:absolute after:inset-y-0 after:right-0 after:w-[7px] after:cursor-ew-resize",
         selected && "outline-2 outline-offset-1 outline-screen-ink",
       )}
@@ -508,7 +508,7 @@ const RollNote = memo(function RollNote({
         lineHeight: `${height - 2}px`,
       }}
     >
-      {label}
+      <span className="hidden pl-1 @[17px]:inline">{label}</span>
     </div>
   );
 });

@@ -8,22 +8,31 @@ Always add tests after developing a feature.
 
 Always run the tests and type checks after doing a change.
 
+## Shape of the project
+
+- `packages/engine` is the sound: chips, drivers, the player, the song model, share links and the audio thread. It has no React and no DOM outside `src/web`.
+- `apps/web` is the app: the hardware picker (`/`), the studio (`/play/<machine>`) and the 3D intro.
+- `packages/ochoit-lib` is published on npm. The app uses it only to read songs from the first version. Do not break its API.
+- Nothing outside a machine's own folders may name a machine. Read `docs/adding-a-machine.md` before touching a chip or adding one.
+- Be faithful to the hardware. If the chip could not do it, the editor does not offer it.
+- `src/features/studio/studio.ts` owns the open song, undo, transport, live keys and recording. Components only read its state and call its methods.
+- Live sound and WAV export run the same `Player`. Never write a second renderer.
+
 ## UI
 
-The web UI is built on [UI SDK](https://ui-sdk.dev) (`@ui-sdk/react`, `@ui-sdk/core`).
+The web UI is built on [UI SDK](https://ui-sdk.dev) (`@ui-sdk/react`).
 
-- Before using ui-sdk, follow the `ui-sdk` skill in `.agents/skills/ui-sdk`, and read `node_modules/@ui-sdk/react/docs/llms.txt`. To build a new component, also search `node_modules/@ui-sdk/react/docs/core.md` by heading, and read `rendering.md` next to it.
+- Before using ui-sdk, follow the `ui-sdk` skill in `.agents/skills/ui-sdk`, and read `node_modules/@ui-sdk/react/docs/llms.txt`.
 - Styled wrappers live in `packages/ui/src/components` and are imported as `@ochoit/ui/components/<name>`. Use them before reaching for a raw ui-sdk part.
-- Design tokens live in `packages/ui/src/styles/globals.css`. Use the token utilities (`bg-surface-1`, `text-ink-muted`, `border-line`, `bg-signal`, `bg-band`, `text-voice-pulse1`, `text-screen-ink`, `rounded-control`, `rounded-panel`) instead of raw colours.
-- The look is a CRT tracker, dark only. The band, inspector and dialogs are the TV's plastic case; the sequencer sits on the glass (`crt-rim` around `crt-glass`). `crt-glass` re-points the surface, ink and line tokens at the screen, so kit components inside it need no extra classes. Small glass windows on the case use `glass-well`.
-- Controls on the glass use the `screen` button and toggle variants; controls on the case band use `band`.
-- Fonts: `font-screen` (VT323) for display headers (voice names, "Pattern", dialog and section titles) and short display labels at 18px or larger; `font-mono` (JetBrains Mono) for the step grid (notes, step numbers, the column header) and form readouts (number fields, note picker, percentages); `font-wordmark` (Silkscreen) only for the "Ochoit" wordmark; the default sans (Atkinson Hyperlegible Next) for sentences and button text.
-- Step cells stay flat at rest; only the selected and playing cells glow.
-- A voice lane sets `--voice` (`voiceStyle` in `sequencer-theme.ts`); its children colour themselves with `(--voice)` classes such as `border-(--voice)`.
-- Glow on animated canvases comes from the painter's halo stroke, never a CSS `filter` or canvas `shadowBlur`.
-- Voice colours mean "this voice" and nothing else. Green (`go`, the `go` button variant) is only the Play button. Red (`signal`) means record or a destructive action.
+- Each machine has a **case** (the plastic: band, transport, piano, dialogs) and a **screen** (voices, notes, sound panel). `data-machine` on `<html>` picks the colours in `packages/ui/src/styles/globals.css`. The `screen` class re-points the surface and ink tokens at the screen, so kit components inside it need no extra classes.
+- Use token utilities (`bg-surface-1`, `text-ink-muted`, `text-screen-ink`, `bg-(--voice)`), never raw colours. The piano keys are the exception.
+- On the screen, buttons and toggles use the `screen` variant. On the band, `band`.
+- Fonts: `font-display` (Pixelify Sans) for names and titles, `font-label` (Silkscreen) for tiny printed labels and the wordmark, `font-mono` (JetBrains Mono) for notes and numbers, the default sans for sentences and buttons.
+- `--voice` means "this voice" and nothing else. Green (`go`) is Play and "connected". Red (`signal`) is record or a destructive action.
+- On a desktop the voice lanes and the notes share one time axis. Keep `--lane-head` and `--roll-keys` in step.
+- Anything that follows the sound (playhead, scopes, registers) draws in `useFrame` and never re-renders React.
 - Check contrast on the real colours: text 4.5:1, control edges and focus 3:1.
-- Tests stub the browser top-layer APIs in `apps/web/src/test-setup.ts`. Popup positioning and animation still need a check in a real browser.
+- Tests stub the browser top-layer APIs in `apps/web/src/test-setup.ts`. Popups, sound and MIDI still need a check in a real browser.
 
 ## UI quality skills
 
@@ -37,5 +46,5 @@ Emil Kowalski's skills (MIT, `emilkowalski/skills`) live in `.agents/skills`:
 ## Taste rules from the project owner
 
 - **Ochoit must look like an 8-bit toy.** It is a playful chiptune music toy, so the UI needs retro character and must never read as a plain productivity app. Why: the owner called a clean, neutral rebuild "too boring for the site theme/goal/purpose".
-- **Judge layout on a real song.** Check every layout change with the 64-step Mario example loaded, and at 390px wide, side by side with the previous version, before shipping. A 16-step demo hides the problems. Why: a version that looked fine on a 16-step demo was "worse than initially" on real songs.
+- **Judge layout on a real song.** Check every layout change with the 64-step Mario example loaded on the NES, and at 390px wide, side by side with the previous version, before shipping. A 16-step demo hides the problems. Why: a version that looked fine on a 16-step demo was "worse than initially" on real songs.
 - **Play leads the band.** When stopped, Play is the most prominent control in the top band (green, the `go` token), and Examples sits right next to it. Why (inferred, owner approved the fix): the original's green Play and visible Examples button are what made the app inviting.

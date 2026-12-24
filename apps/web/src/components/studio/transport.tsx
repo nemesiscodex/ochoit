@@ -25,7 +25,7 @@ export function Transport({ onOpenExamples }: { onOpenExamples: () => void }) {
   const isRecording = transport === "recording";
 
   return (
-    <section aria-label="Transport" className="flex flex-wrap items-center gap-x-4 gap-y-2 px-2 py-2 sm:px-4 sm:py-2.5">
+    <section aria-label="Transport" className="flex flex-wrap items-center gap-x-3 gap-y-2 px-2 2xl:gap-x-4 py-2 sm:px-4 sm:py-2.5">
       <div className="flex items-center gap-2">
         <Hint label={isStopped ? "Play" : "Stop"} shortcut="Space">
           <Button
@@ -92,7 +92,7 @@ export function Transport({ onOpenExamples }: { onOpenExamples: () => void }) {
       </div>
 
       <div className="flex items-center gap-3 max-sm:contents xl:ml-auto">
-        <label className="flex w-32 items-center gap-2 max-sm:hidden">
+        <label className="flex w-28 items-center gap-2 max-sm:hidden 2xl:w-32">
           <Volume2 aria-hidden className="size-4 shrink-0 text-ink-muted" />
           <Slider label="Volume" min={0} max={1} step={0.01} value={volume} onValueChange={(value) => studio.setVolume(value)} />
         </label>
@@ -183,7 +183,7 @@ export function formatPosition(position: number | null, stepsPerBeat: number) {
 function Group({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex items-center gap-2">
-      <span className="text-[13px] font-medium text-ink-muted max-sm:hidden">{label}</span>
+      <span className="text-[13px] font-medium text-ink-muted max-sm:hidden lg:max-[88rem]:hidden">{label}</span>
       {children}
     </div>
   );

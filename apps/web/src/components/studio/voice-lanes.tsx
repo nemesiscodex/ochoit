@@ -75,7 +75,7 @@ function VoiceLane({ voice, index }: { voice: VoiceSpec; index: number }) {
             )}
           >
             <span className="max-lg:hidden">{voice.name}</span>
-            <span aria-hidden className="font-label text-[13px] lg:hidden">
+            <span aria-hidden className="font-label text-[13px] font-normal lg:hidden">
               {voice.short}
             </span>
           </span>
