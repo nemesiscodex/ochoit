@@ -82,6 +82,9 @@
   --signal-text: #a31520;
   --go-edge: #157a43;
   --focus: #1c1a20;
+
+  --brand: #ff6157;
+  --band-stripes: linear-gradient(#c3202c 0 0);
 }
 
 /* The original Game Boy: grey plastic, a slate bezel, maroon buttons, navy print and a pea-green screen of four shades. */
@@ -110,6 +113,9 @@
   --signal-text: #86164a;
   --go-edge: #157a43;
   --focus: #20234a;
+
+  --brand: #ffffff;
+  --band-stripes: linear-gradient(180deg, #a3245c 0 40%, var(--band) 40% 60%, #20234a 60%);
 
   --screen: #8fa31a;
   --screen-lit: #9eb32a;
@@ -250,6 +256,16 @@
 
   background-color: var(--screen);
   color: var(--screen-ink);
+}
+
+/* The printed line under a console's name plate. */
+@utility band-trim {
+  height: calc(3.75rem + env(safe-area-inset-top));
+  padding-bottom: 4px;
+  background-image: var(--band-stripes);
+  background-position: bottom;
+  background-repeat: no-repeat;
+  background-size: 100% 4px;
 }
 
 /* The recess a screen sits in. */

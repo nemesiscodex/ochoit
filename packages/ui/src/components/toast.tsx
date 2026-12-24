@@ -5,8 +5,8 @@ import { useEffect, useState } from "react";
 
 const phoneQuery = "(max-width: 47.99rem)";
 
-// On a phone a corner toast lands on the voice lanes, so it drops in at the top centre and keeps the Play row clear:
-// below 640px it covers the brand row above Play, from 640px it sits under the first row, which holds Play.
+// On a phone a corner toast lands on the piano, so it drops in over the name plate at the top and keeps Play clear.
+// On a larger screen it stays above the piano.
 function useIsPhone() {
   const [isPhone, setIsPhone] = useState(false);
 
@@ -39,8 +39,8 @@ function Toaster() {
       className={cn(
         "fixed z-50 w-[min(22rem,calc(100vw-2rem))]",
         isPhone
-          ? "top-[calc(8px+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 sm:top-[calc(62px+env(safe-area-inset-top))]"
-          : "right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(1rem+env(safe-area-inset-bottom))]",
+          ? "top-[calc(8px+env(safe-area-inset-top))] left-1/2 -translate-x-1/2"
+          : "right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(8.5rem+env(safe-area-inset-bottom))]",
       )}
     >
       {() => (

@@ -1,11 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { WorkstationShell } from "@/components/workstation-shell";
+import { Shelf } from "@/components/shelf";
 
 export const Route = createFileRoute("/")({
-  component: HomeComponent,
+  component: Shelf,
 });
-
-function HomeComponent() {
-  return <WorkstationShell />;
-}

@@ -1,15 +1,14 @@
 import { Toaster } from "@ochoit/ui/components/toast";
 import { HeadContent, Outlet, Scripts, createRootRouteWithContext } from "@tanstack/react-router";
-import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 
 import appCss from "../index.css?url";
 
 export interface RouterAppContext {}
 
 const siteUrl = "https://ochoit.nemesiscodex.org";
-const siteTitle = "Ochoit — Browser-Based 8-Bit Music Workstation";
+const siteTitle = "Ochoit: play real 8-bit sound chips in your browser";
 const siteDescription =
-  "Create NES-inspired music in the browser with pulse, triangle, noise, and PCM sample tracks. Record sounds, export WAV, or share songs by link.";
+  "Pick an NES or a Game Boy and play its real sound chip. Plug in a MIDI keyboard, record loops, export WAV, or share a song by link.";
 const ogImageUrl = `${siteUrl}/og-cover.png`;
 const logoUrl = `${siteUrl}/ochoit-logo.png`;
 
@@ -25,7 +24,7 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
       },
       {
         name: "theme-color",
-        content: "#2b2930",
+        content: "#14121b",
       },
       {
         title: siteTitle,
@@ -60,7 +59,7 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
       },
       {
         property: "og:image:alt",
-        content: "Ochoit browser-based 8-bit music workstation",
+        content: "Ochoit, a simulator of 8-bit game sound hardware",
       },
       {
         property: "og:image:width",
@@ -92,7 +91,7 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
       },
       {
         name: "twitter:image:alt",
-        content: "Ochoit browser-based 8-bit music workstation",
+        content: "Ochoit, a simulator of 8-bit game sound hardware",
       },
     ],
     links: [
@@ -137,7 +136,7 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
       },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400..700&family=JetBrains+Mono:wght@400..700&family=Silkscreen:wght@400;700&family=VT323&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400..700&family=JetBrains+Mono:wght@400..700&family=Pixelify+Sans:wght@400..700&family=Silkscreen:wght@400;700&display=swap",
       },
     ],
   }),
@@ -154,7 +153,6 @@ function RootDocument() {
       <body>
         <Outlet />
         <Toaster />
-        <TanStackRouterDevtools position="bottom-left" />
         <Scripts />
       </body>
     </html>
