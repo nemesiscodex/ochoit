@@ -1,8 +1,9 @@
-import { deflateRaw, inflateRaw } from "pako";
+import { deflateRaw, Inflate } from "pako";
 import { defaultDpcmRate, normalizeDpcmRate } from "./dpcm.js";
 
 import {
   DEFAULT_PULSE_DUTY,
+  SONG_MAX_LOOP_LENGTH,
   createEmptySongDocument,
   createDefaultSongDocument,
   parseSongDocument,
@@ -86,6 +87,49 @@ type ParsedShareHeader = {
 };
 
 type BinaryTrackState = Pick<PulseTrack | TriangleTrack | NoiseTrack | SampleTrack, "volume" | "muted">;
+
+const maxInflatedBytes = 4_000_000;
+
+// Steps are built before the song is validated, so a link that claims millions of them has to stop here.
+function checkLoopLength(loopLength: number) {
+  if (loopLength > SONG_MAX_LOOP_LENGTH) {
+    throw new Error(`A song has at most ${SONG_MAX_LOOP_LENGTH} steps.`);
+  }
+
+  return loopLength;
+}
+
+function inflatePayload(bytes: Uint8Array): Uint8Array {
+  const inflate = new Inflate({ raw: true });
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+
+  inflate.onData = (chunk) => {
+    const data = typeof chunk === "string" ? textEncoder.encode(chunk) : new Uint8Array(chunk);
+    length += data.length;
+
+    if (length > maxInflatedBytes) {
+      throw new Error("The song is too large.");
+    }
+
+    chunks.push(data);
+  };
+  inflate.push(bytes, true);
+
+  if (inflate.err !== 0) {
+    throw new Error("The song data is damaged.");
+  }
+
+  const result = new Uint8Array(length);
+  let offset = 0;
+
+  for (const chunk of chunks) {
+    result.set(chunk, offset);
+    offset += chunk.length;
+  }
+
+  return result;
+}
 
 class ByteWriter {
   private readonly bytes: number[] = [];
@@ -408,7 +452,7 @@ function serializeSongSharePayloadV5(song: SongDocument) {
 }
 
 function parseSongSharePayloadV5(payloadBody: string) {
-  const reader = new ByteReader(inflateRaw(decodeBase64UrlToBytes(payloadBody)));
+  const reader = new ByteReader(inflatePayload(decodeBase64UrlToBytes(payloadBody)));
   return parseSongSharePayloadV5FromReader(reader);
 }
 
@@ -417,7 +461,7 @@ function parseSongSharePayloadV5FromReader(reader: ByteReader) {
   const headerFlags = reader.readByte();
   const bpm = reader.readVarUint() + 40;
   const stepsPerBeat = reader.readVarUint() + 1;
-  const loopLength = (reader.readVarUint() + 1) * 4;
+  const loopLength = checkLoopLength((reader.readVarUint() + 1) * 4);
   const masterVolume = dequantizeLevel(reader.readByte());
 
   const name = (headerFlags & (1 << 2)) !== 0 ? reader.readString() : defaultSharedMeta.name;
@@ -468,7 +512,7 @@ function parseSongSharePayloadV5FromReader(reader: ByteReader) {
 }
 
 function parseSongSharePayloadV4(payloadBody: string) {
-  const reader = new ByteReader(inflateRaw(decodeBase64UrlToBytes(payloadBody)));
+  const reader = new ByteReader(inflatePayload(decodeBase64UrlToBytes(payloadBody)));
   return parseSongSharePayloadV4FromReader(reader);
 }
 
@@ -477,7 +521,7 @@ function parseSongSharePayloadV4FromReader(reader: ByteReader) {
   const headerFlags = reader.readByte();
   const bpm = reader.readVarUint() + 40;
   const stepsPerBeat = reader.readVarUint() + 1;
-  const loopLength = (reader.readVarUint() + 2) * 4;
+  const loopLength = checkLoopLength((reader.readVarUint() + 2) * 4);
   const masterVolume = dequantizeLevel(reader.readByte());
 
   const name = (headerFlags & (1 << 2)) !== 0 ? reader.readString() : defaultSharedMeta.name;
@@ -527,7 +571,7 @@ function parseSongSharePayloadV4FromReader(reader: ByteReader) {
 }
 
 function parseSongSharePayloadV3(payloadBody: string) {
-  const compactText = textDecoder.decode(inflateRaw(decodeBase64UrlToBytes(payloadBody)));
+  const compactText = textDecoder.decode(inflatePayload(decodeBase64UrlToBytes(payloadBody)));
   return parseSongShareText(compactText);
 }
 
@@ -660,7 +704,7 @@ function parseHeader(line: string): ParsedShareHeader {
     bpm: parseIntegerValue(getRequiredEntry(headerEntries, "bpm"), "bpm"),
     createdAt: getOptionalEntry(headerEntries, "created") ?? defaultSharedMeta.createdAt,
     engineMode: modeToken === "a" ? "authentic" : "inspired",
-    loopLength: parseIntegerValue(getRequiredEntry(headerEntries, "loop"), "loop"),
+    loopLength: checkLoopLength(parseIntegerValue(getRequiredEntry(headerEntries, "loop"), "loop")),
     masterVolume: parseLevelPercent(getOptionalEntry(headerEntries, "mv") ?? "75", "mv"),
     oldSpeakerMode: (getOptionalEntry(headerEntries, "spk") ?? "0") === "1",
     name: decodeURIComponent(getOptionalEntry(headerEntries, "name") ?? "Shared Song"),

@@ -86,13 +86,17 @@ export function parseSongText(text: string): Song {
     return convertLegacySong(parseSongShareText(trimmed));
   }
 
+  if (trimmed.startsWith("{")) {
+    return parseSaved(trimmed);
+  }
+
   const link = /[#&]song=([^&\s]+)/.exec(trimmed);
 
   if (link !== null) {
     return parseSongPayload(link[1]!);
   }
 
-  return parseSaved(trimmed);
+  throw new Error("This is not an Ochoit song.");
 }
 
 function parseSaved(text: string): Song {

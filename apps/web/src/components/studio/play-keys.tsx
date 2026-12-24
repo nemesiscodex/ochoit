@@ -60,7 +60,6 @@ function usePointerKeys(voice: VoiceSpec) {
           event.currentTarget.releasePointerCapture(event.pointerId);
         }
 
-        void studio.startAudio();
         studio.pressKey(`pointer-${event.pointerId}`, voice.id, pitch, null, event.timeStamp);
       },
       onPointerEnter: (event: PointerEvent) => {

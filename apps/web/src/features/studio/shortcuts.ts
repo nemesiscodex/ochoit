@@ -46,6 +46,11 @@ function isInDialog(target: EventTarget | null) {
 export function useStudioShortcuts(studio: Studio) {
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
+      // macOS never reports letting go of a letter while Command is down.
+      if (event.key === "Meta") {
+        studio.releaseAll();
+      }
+
       if (isTyping(event.target) || isInDialog(event.target)) {
         return;
       }
@@ -63,7 +68,6 @@ export function useStudioShortcuts(studio: Studio) {
           const pitch = getPitchForMidiNote(studio.getVoice(voiceId), getKeyboardNote(studio, semitone));
 
           if (pitch !== null) {
-            void studio.startAudio();
             studio.pressKey(event.code, voiceId, pitch, null, event.timeStamp);
           }
         }

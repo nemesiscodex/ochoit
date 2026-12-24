@@ -9,23 +9,15 @@ export type RenderedSong = { left: Float32Array; right: Float32Array; sampleRate
 /** Renders with the same player and chip as live playback, so the file sounds like the editor. */
 export function renderSong(song: Song, loops = 1, sampleRate = 48_000): RenderedSong {
   const player = new Player(song, sampleRate);
-  const loopLength = Math.round(getSongSeconds(song) * loops * sampleRate);
-  const length = loopLength + Math.round(tailSeconds * sampleRate);
+  const length = Math.round((getSongSeconds(song) * loops + tailSeconds) * sampleRate);
   const left = new Float32Array(length);
   const right = new Float32Array(length);
   const scopes = player.spec.voices.map(() => new Float32Array(blockSize));
   let position = 0;
-  player.play();
+  player.play({ loops });
 
   while (position < length) {
-    // End a block exactly where the last loop ends, so the next loop never starts.
-    const limit = position < loopLength ? loopLength : length;
-    const end = Math.min(limit, position + blockSize);
-
-    if (position === loopLength) {
-      player.stop();
-    }
-
+    const end = Math.min(length, position + blockSize);
     player.render(left.subarray(position, end), right.subarray(position, end), scopes);
     position = end;
   }

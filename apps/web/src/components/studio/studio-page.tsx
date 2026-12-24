@@ -1,4 +1,4 @@
-import { readSongFromHash, type MachineId, type Song } from "@ochoit/engine";
+import { readSongFromHash, serializeSong, type MachineId, type Song } from "@ochoit/engine";
 import { StudioEngine } from "@ochoit/engine/web";
 import workletUrl from "@ochoit/engine/worklet?worker&url";
 import { toast } from "@ochoit/ui/components/toast";
@@ -17,7 +17,7 @@ import { HardwareIntro } from "@/features/intro/hardware-intro";
 import { hasSeenIntro, markIntroSeen } from "@/features/intro/intro-seen";
 import { presentations } from "@/features/machines/presentation";
 import { useMachineTheme } from "@/features/machines/use-machine-theme";
-import { loadSavedSong, saveSong } from "@/features/studio/saved-songs";
+import { loadReplacedSong, loadSavedSong, saveLinkedSong, saveSong } from "@/features/studio/saved-songs";
 import { useStudioShortcuts } from "@/features/studio/shortcuts";
 import { Studio } from "@/features/studio/studio";
 import { StudioProvider, useStudioState } from "@/features/studio/studio-context";
@@ -30,12 +30,13 @@ type IntroStage = "playing" | "landing" | "off";
 export function StudioPage({ machineId }: { machineId: MachineId }) {
   const [studio, setStudio] = useState<Studio | null>(null);
   const [intro, setIntro] = useState<IntroStage>(() => (hasSeenIntro(machineId) ? "off" : "playing"));
+  const [songLink] = useState(() => readSongLink(machineId));
   const screenRef = useRef<HTMLElement>(null);
 
   useMachineTheme(machineId);
 
   useEffect(() => {
-    const next = openStudio(machineId);
+    const next = openStudio(machineId, songLink);
     setStudio(next);
     void next.reconnectMidi();
     const stopSaving = saveOnChange(next);
@@ -47,7 +48,14 @@ export function StudioPage({ machineId }: { machineId: MachineId }) {
       stopSaving();
       next.dispose();
     };
-  }, [machineId]);
+  }, [machineId, songLink]);
+
+  useEffect(() => {
+    if (window.location.hash !== "") {
+      window.history.replaceState(window.history.state, "", window.location.pathname);
+      announceSongLink(machineId, songLink);
+    }
+  }, [machineId, songLink]);
 
   return (
     <>
@@ -152,30 +160,48 @@ function AudioNotice() {
   ) : null;
 }
 
-/** Your saved song, with a song from the address opened over it so Undo brings yours back. */
-function openStudio(machineId: MachineId) {
-  const saved = loadSavedSong(machineId);
-  const studio = new Studio(saved ?? presentations[machineId].starter, () => StudioEngine.create(workletUrl));
+type SongLink = { song: Song } | { error: string } | null;
 
-  if (window.location.hash === "") {
-    return studio;
-  }
-
+function readSongLink(machineId: MachineId): SongLink {
   try {
-    const linked = readSongFromHash(window.location.hash);
-
-    if (linked?.machine === machineId) {
-      studio.openSong(linked);
-      toast.success(linked.title === "" ? "Song opened from the link" : `Opened “${linked.title}”`, {
-        description: saved === null ? undefined : "Undo brings back the song you had here.",
-      });
-    }
+    const song = readSongFromHash(window.location.hash);
+    return song?.machine === machineId ? { song } : null;
   } catch (error) {
-    toast.error(error instanceof Error ? error.message : "This song link could not be opened.");
+    return { error: error instanceof Error ? error.message : "This song link could not be opened." };
+  }
+}
+
+function openStudio(machineId: MachineId, link: SongLink) {
+  if (link !== null && "song" in link) {
+    saveLinkedSong(link.song);
   }
 
-  window.history.replaceState(window.history.state, "", window.location.pathname);
+  const saved = loadSavedSong(machineId);
+  const replaced = loadReplacedSong(machineId);
+  const current = (link !== null && "song" in link ? link.song : saved) ?? presentations[machineId].starter;
+  const studio = new Studio(replaced ?? current, () => StudioEngine.create(workletUrl));
+
+  // Laid over the visitor's own song, so Undo brings that one back.
+  if (replaced !== null && serializeSong(replaced) !== serializeSong(current)) {
+    studio.openSong(current);
+  }
+
   return studio;
+}
+
+function announceSongLink(machineId: MachineId, link: SongLink) {
+  if (link === null) {
+    return;
+  }
+
+  if ("error" in link) {
+    toast.error(link.error);
+    return;
+  }
+
+  toast.success(link.song.title === "" ? "Song opened from the link" : `Opened “${link.song.title}”`, {
+    description: loadReplacedSong(machineId) === null ? undefined : "Undo brings back the song you had here.",
+  });
 }
 
 function saveOnChange(studio: Studio) {

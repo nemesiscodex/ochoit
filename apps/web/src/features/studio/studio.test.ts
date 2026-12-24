@@ -105,9 +105,70 @@ describe("recording from a MIDI keyboard", () => {
 
     expect(shape(notesOf(studio))).toEqual([[0, 3, 60]]);
   });
+
+  it("does not carry a held key into the next take when the keyboard's own Start button is pressed", async () => {
+    const keyboard = plugInKeyboard();
+    const { studio, fake } = await openStudio();
+    await studio.connectMidi();
+    await studio.toggleRecord();
+    keyboard.send(0x90, 60, 100);
+    fake.step = 1;
+    keyboard.send(0xfa);
+    await vi.waitFor(() => expect(fake.play).toHaveBeenCalledTimes(2));
+    keyboard.send(0x80, 60, 0);
+    fake.step = 5;
+    await studio.toggleRecord();
+    fake.step = 8;
+    studio.stop();
+
+    expect(shape(notesOf(studio))).toEqual([[0, 1, 60]]);
+  });
+
+  it("tells the chip not to repeat a note it recorded ahead of time", async () => {
+    const keyboard = plugInKeyboard();
+    const { studio, fake } = await openStudio();
+    await studio.connectMidi();
+    await studio.toggleRecord();
+    fake.step = 3.7;
+    keyboard.send(0x90, 60, 100);
+    fake.step = 3.8;
+    keyboard.send(0x80, 60, 0);
+
+    expect(shape(notesOf(studio))).toEqual([[4, 1, 60]]);
+    expect(fake.skipPerformed).toHaveBeenCalledWith(0, 4 * UNITS_PER_STEP);
+  });
+
+  it("goes on recording after an undo in the middle of a take", async () => {
+    const keyboard = plugInKeyboard();
+    const { studio, fake } = await openStudio();
+    await studio.connectMidi();
+    await studio.toggleRecord();
+    keyboard.send(0x90, 60, 100);
+    fake.step = 2;
+    studio.undo();
+    keyboard.send(0x80, 60, 0);
+    fake.step = 4;
+    keyboard.send(0x90, 64, 100);
+    fake.step = 5;
+    keyboard.send(0x80, 64, 0);
+
+    expect(studio.getState().transport).toBe("recording");
+    expect(shape(notesOf(studio))).toEqual([[4, 1, 64]]);
+  });
 });
 
 describe("a MIDI keyboard", () => {
+  it("lets go of the bend when you switch voice", async () => {
+    const keyboard = plugInKeyboard();
+    const { studio, fake } = await openStudio();
+    await studio.connectMidi();
+    keyboard.send(0xe0, 127, 127);
+    expect(fake.bend.mock.lastCall).toEqual([0, expect.closeTo(2, 1)]);
+
+    studio.selectVoice("pulse2");
+    expect(fake.bend.mock.lastCall).toEqual([0, 0]);
+  });
+
   it("plays the selected voice, and channel 10 always plays the drums", async () => {
     const keyboard = plugInKeyboard();
     const { studio, fake } = await openStudio();
@@ -256,6 +317,70 @@ describe("editing notes", () => {
 
     studio.toggleTrack("noise", "muted");
     expect(fake.song?.voices.noise!.muted).toBe(true);
+  });
+});
+
+describe("undo and the sound bank", () => {
+  it("never flips mute or solo", async () => {
+    const { studio } = await openStudio();
+    addAt(studio, 0, 60);
+    studio.toggleTrack("noise", "muted");
+    studio.undo();
+    expect(studio.getState().song.voices.noise!.muted).toBe(true);
+
+    studio.toggleTrack("noise", "muted");
+    studio.redo();
+    expect(studio.getState().song.voices.noise!.muted).toBe(false);
+  });
+
+  it("keeps every note on its own clip when an earlier clip is deleted", async () => {
+    const { studio } = await openStudio();
+    const clip = (name: string) => ({ name, rate: 15, bytes: new Uint8Array(17) });
+    studio.setBanks({ samples: [clip("a"), clip("b"), clip("c")] });
+    studio.selectVoice("sample");
+    [0, 1, 2].forEach((sample) =>
+      studio.addNote({ at: sample * UNITS_PER_STEP, length: UNITS_PER_STEP, pitch: 15, params: { sample } }),
+    );
+    studio.select([UNITS_PER_STEP]);
+    studio.setSound("sample", 1);
+    studio.removeSample(0);
+    const { banks } = studio.getState().song;
+
+    expect(notesOf(studio, "sample").map((note) => banks.samples[note.params.sample!]!.name)).toEqual(["b", "c"]);
+    expect(studio.getState().sounds.sample!.sample).toBe(0);
+  });
+});
+
+describe("a browser that holds the sound back", () => {
+  it("does not pretend to play, and plays on the next press that is allowed", async () => {
+    const { fake, engine } = createFakeEngine();
+    fake.isRunning = false;
+    const studio = new Studio(createSong("nes"), async () => engine);
+    await studio.play();
+    expect(studio.getState()).toMatchObject({ audio: "off", transport: "stopped" });
+
+    fake.isRunning = true;
+    await studio.play();
+    expect(fake.play).toHaveBeenCalledTimes(1);
+    expect(studio.getState().transport).toBe("playing");
+  });
+
+  it("sounds the very first key once the chip is ready", async () => {
+    const { fake, engine } = createFakeEngine();
+    const studio = new Studio(createSong("nes"), async () => engine);
+    studio.pressKey("KeyA", "pulse1", 60, null, 0);
+
+    await vi.waitFor(() => expect(fake.noteOn).toHaveBeenCalledWith(0, 60, expect.anything()));
+  });
+
+  it("closes a sound engine that arrives after the page is gone", async () => {
+    const { fake, engine } = createFakeEngine();
+    const studio = new Studio(createSong("nes"), async () => engine);
+    const started = studio.startAudio();
+    studio.dispose();
+    await started;
+
+    expect(fake.dispose).toHaveBeenCalled();
   });
 });
 

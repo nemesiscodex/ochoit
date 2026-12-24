@@ -12,6 +12,8 @@ export function MidiPanel() {
   const studio = useStudio();
   const midi = useStudioState((state) => state.midi);
   const routing = useStudioState((state) => state.midiRouting);
+  const { voices } = studio.spec;
+  const drums = voices.find((voice) => voice.keys.kind === "rows");
   const isReady = midi.status === "on" && midi.devices.length > 0;
 
   return (
@@ -59,8 +61,8 @@ export function MidiPanel() {
               <p className="text-xs text-pretty text-ink-muted">
                 {routing === "selected"
                   ? "Pick a voice and play it."
-                  : `Channel 1 plays ${studio.spec.voices[0]!.name}, channel 2 plays ${studio.spec.voices[1]!.name}, and so on.`}{" "}
-                Pads on channel 10 always play Noise. The pitch wheel bends, the pedal holds, and how hard you play sets the
+                  : `${voices.slice(0, 2).map((voice, index) => `Channel ${index + 1} plays ${voice.name}.`).join(" ")} And so on.`}{" "}
+                {drums === undefined ? null : `Pads on channel 10 always play ${drums.name}. `}The pitch wheel bends, the pedal holds, and how hard you play sets the
                 volume.
               </p>
             </div>

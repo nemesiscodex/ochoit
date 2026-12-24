@@ -111,14 +111,14 @@ it("reads note names", () => {
 });
 
 describe("recording over a loop", () => {
-  const options = { songUnits: 16 * step, snapUnits: getSnapUnits("step") };
+  const options = { songUnits: 16 * step, snapUnits: getSnapUnits("step"), returnsToHeld: true };
   const params = {};
 
   it("snaps a slightly early key to its step", () => {
     const take = new TakeRecorder();
     take.press("pulse1", 60, params, 4 * step - 5, options);
 
-    expect(take.release("pulse1", 60, 6 * step + 3, options)).toEqual({ voiceId: "pulse1", note: note(4, 2) });
+    expect(take.release("pulse1", 60, 6 * step + 3, options)).toMatchObject({ voiceId: "pulse1", note: note(4, 2) });
   });
 
   it("puts a key played just before the loop point on the first beat", () => {
@@ -132,7 +132,7 @@ describe("recording over a loop", () => {
     const take = new TakeRecorder();
     take.press("pulse1", 60, params, 0, options);
 
-    expect(take.press("pulse1", 64, params, 2 * step, options)).toEqual({ voiceId: "pulse1", note: note(0, 2) });
+    expect(take.press("pulse1", 64, params, 2 * step, options)).toMatchObject({ voiceId: "pulse1", note: note(0, 2) });
     expect(take.release("pulse1", 60, 3 * step, options)).toBeNull();
     expect(take.release("pulse1", 64, 4 * step, options)?.note).toMatchObject({ at: 2 * step, pitch: 64 });
   });
@@ -144,6 +144,31 @@ describe("recording over a loop", () => {
 
     take.press("pulse1", 62, params, -5, options);
     expect(take.release("pulse1", 62, step, options)?.note.at).toBe(0);
+  });
+
+  it("writes down the note you return to when you let go of a trill", () => {
+    const take = new TakeRecorder();
+    take.press("pulse1", 60, params, 0, options);
+    take.press("pulse1", 64, params, 2 * step, options);
+    expect(take.release("pulse1", 64, 3 * step, options)?.note).toEqual(note(2, 1, 64));
+    expect(take.release("pulse1", 60, 8 * step, options)?.note).toEqual(note(3, 5, 60));
+  });
+
+  it("does not return to a pad still held, because the drums do not either", () => {
+    const take = new TakeRecorder();
+    const pads = { ...options, returnsToHeld: false };
+    take.press("noise", 3, params, 0, pads);
+    take.press("noise", 9, params, 2 * step, pads);
+    take.release("noise", 9, 3 * step, pads);
+    expect(take.release("noise", 3, 8 * step, pads)).toBeNull();
+  });
+
+  it("says when a note was let go before the step it landed on", () => {
+    const take = new TakeRecorder();
+    take.press("pulse1", 60, params, 4 * step - 11, options);
+    expect(take.release("pulse1", 60, 4 * step - 8, options)?.isAhead).toBe(true);
+    take.press("pulse1", 60, params, 5 * step, options);
+    expect(take.release("pulse1", 60, 6 * step, options)?.isAhead).toBe(false);
   });
 
   it("keeps free timing to the unit", () => {

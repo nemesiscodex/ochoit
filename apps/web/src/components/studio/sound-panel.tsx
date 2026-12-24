@@ -57,10 +57,11 @@ export function SoundPanel({ className }: { className?: string }) {
 
 function Control({ control, value, onChange }: { control: ControlSpec; value: number; onChange: (value: number) => void }) {
   const labelId = useId();
+  const { samples } = getMachine(useStudio().machineId);
 
   if (control.kind === "slot") {
-    return control.bank === "samples" ? (
-      <SampleBank slot={value} onSelect={onChange} />
+    return control.bank === "samples" && samples !== undefined ? (
+      <SampleBank controlId={control.id} codec={samples} slot={value} onSelect={onChange} />
     ) : (
       <WaveBank slot={value} onSelect={onChange} />
     );

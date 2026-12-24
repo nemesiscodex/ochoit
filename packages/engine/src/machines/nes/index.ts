@@ -10,7 +10,7 @@ import {
 } from "../../machine";
 import { centsBetween, formatRate, midiToHz } from "../../pitch";
 import { Apu2A03, DMC_MEMORY_BYTES, dutyPatterns, NES_CLOCK_HZ, noisePeriods } from "./apu";
-import { DPCM_MAX_BYTES, DPCM_START_LEVEL, dpcmRates } from "./dpcm";
+import { decodeDpcm, DPCM_MAX_BYTES, DPCM_START_LEVEL, dpcmRates, encodeDpcm } from "./dpcm";
 
 const volumeControl = {
   kind: "level",
@@ -178,6 +178,14 @@ class NesCore implements MachineCore {
     this.apu = new Apu2A03(sampleRate);
     this.apu.write(0x4011, DPCM_START_LEVEL);
     this.apu.write(0x4015, 0x0f);
+    this.settle(sampleRate);
+  }
+
+  /** The idle chip already puts out a steady level. Let the output stage absorb it, or the first sample is a pop. */
+  private settle(sampleRate: number) {
+    const length = Math.ceil(sampleRate / 10);
+    const discarded = new Float32Array(length);
+    this.apu.render(discarded, Array.from({ length: voices.length }, () => discarded), 0, length);
   }
 
   get registers() {
@@ -240,6 +248,14 @@ class NesCore implements MachineCore {
     this.apu.write(0x4000 + voice * 4, 0x30 | ((voice < 2 ? (state.params.duty ?? 0) : 0) << 6));
   }
 
+  cut(voice: number) {
+    if (voice === 4) {
+      this.apu.write(0x4015, 0x0f);
+    } else {
+      this.noteOff(voice);
+    }
+  }
+
   bend(voice: number, semitones: number) {
     this.states[voice]!.bend = semitones;
   }
@@ -278,7 +294,6 @@ class NesCore implements MachineCore {
 
   private writePitch(voice: number, state: VoiceState) {
     const timer = getTimer(voice, getDrivenPitch(state.pitch, state.params, state.ticks, state.bend));
-    const isNewNote = state.timer === -1;
 
     if (timer === state.timer) {
       return;
@@ -287,7 +302,7 @@ class NesCore implements MachineCore {
     this.apu.write(0x4002 + voice * 4, timer & 0xff);
 
     // Writing the high byte restarts a pulse wave and clicks, so drivers only did it when it changed.
-    if (isNewNote || timer >> 8 !== state.timer >> 8) {
+    if (timer >> 8 !== state.timer >> 8) {
       this.apu.write(0x4003 + voice * 4, 0x08 | (timer >> 8));
     }
 
@@ -338,6 +353,7 @@ export const nes: Machine<"nes"> = {
     registers: { base: 0x4000, count: 0x18 },
     speaker: { label: "TV speaker", highpassHz: 180, lowpassHz: 5200 },
   },
+  samples: { encode: (name, pcm, inputRate) => encodeDpcm(name, pcm, inputRate), decode: decodeDpcm },
   createCore: (sampleRate) => new NesCore(sampleRate),
   tuning(voiceId, pitch) {
     const voice = voices.findIndex((candidate) => candidate.id === voiceId);

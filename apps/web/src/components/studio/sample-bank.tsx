@@ -1,4 +1,4 @@
-import { decodeDpcm, encodeDpcm, getTrack, type SampleSlot } from "@ochoit/engine";
+import type { SampleCodec, SampleSlot } from "@ochoit/engine";
 import { Button } from "@ochoit/ui/components/button";
 import { toast } from "@ochoit/ui/components/toast";
 import { cn } from "@ochoit/ui/lib/utils";
@@ -14,7 +14,17 @@ const maxFileBytes = 20_000_000;
 type RecordingState = { status: "idle" } | { status: "waiting" } | { status: "recording"; stop: () => void };
 
 /** The short 1-bit recordings a sample voice plays. */
-export function SampleBank({ slot, onSelect }: { slot: number; onSelect: (slot: number) => void }) {
+export function SampleBank({
+  controlId,
+  codec,
+  slot,
+  onSelect,
+}: {
+  controlId: string;
+  codec: SampleCodec;
+  slot: number;
+  onSelect: (slot: number) => void;
+}) {
   const studio = useStudio();
   const samples = useStudioState((state) => state.song.banks.samples);
   const [recording, setRecording] = useState<RecordingState>({ status: "idle" });
@@ -39,10 +49,14 @@ export function SampleBank({ slot, onSelect }: { slot: number; onSelect: (slot: 
       return;
     }
 
-    const sample = encodeDpcm(name.slice(0, 40), clip.pcm, clip.sampleRate);
+    const sample = codec.encode(name.slice(0, 40), clip.pcm, clip.sampleRate);
     studio.setBanks({ samples: [...current, sample] });
     onSelect(current.length);
-    studio.preview(studio.getState().voiceId, sample.rate, { sample: current.length });
+    play(sample, current.length);
+  }
+
+  function play(sample: SampleSlot, index: number) {
+    studio.preview(studio.getState().voiceId, sample.rate, { [controlId]: index });
   }
 
   async function record() {
@@ -50,6 +64,14 @@ export function SampleBank({ slot, onSelect }: { slot: number; onSelect: (slot: 
 
     try {
       const { stop, clip } = await startClipRecording(maxRecordingSeconds);
+
+      // The permission prompt can outlive this panel.
+      if (!isMounted.current) {
+        stop();
+        clip.catch(() => {});
+        return;
+      }
+
       stopRef.current = stop;
       setRecording({ status: "recording", stop });
       const recorded = await clip;
@@ -77,27 +99,6 @@ export function SampleBank({ slot, onSelect }: { slot: number; onSelect: (slot: 
     }
   }
 
-  function remove(index: number) {
-    const voiceId = studio.getState().voiceId;
-
-    // Later clips move up one slot, so the notes that play them follow, and notes of this clip go with it.
-    studio.edit((song) => ({
-      ...song,
-      banks: { ...song.banks, samples: song.banks.samples.filter((_, position) => position !== index) },
-      voices: {
-        ...song.voices,
-        [voiceId]: {
-          ...getTrack(song, voiceId),
-          notes: getTrack(song, voiceId).notes.flatMap((note) => {
-            const used = note.params.sample ?? 0;
-            return used === index ? [] : [used > index ? { ...note, params: { ...note.params, sample: used - 1 } } : note];
-          }),
-        },
-      },
-    }));
-    onSelect(Math.max(0, Math.min(slot, samples.length - 2)));
-  }
-
   return (
     <div className="flex flex-col gap-2 sm:max-lg:col-span-2">
       <div className="flex items-baseline justify-between text-[12px] text-screen-muted">
@@ -121,16 +122,16 @@ export function SampleBank({ slot, onSelect }: { slot: number; onSelect: (slot: 
                 )}
                 onClick={() => {
                   onSelect(index);
-                  studio.preview(studio.getState().voiceId, sample.rate, { sample: index });
+                  play(sample, index);
                 }}
               >
-                <ClipShape sample={sample} />
+                <ClipShape sample={sample} codec={codec} />
                 <span className="min-w-0 flex-1 truncate">{sample.name}</span>
                 <span className="font-mono text-[10px] text-screen-muted">
                   {((sample.bytes.length * 8) / rates[sample.rate]!).toFixed(1)}s
                 </span>
               </button>
-              <Button variant="ghost" size="icon-sm" className="h-auto w-7" aria-label={`Delete ${sample.name}`} onClick={() => remove(index)}>
+              <Button variant="ghost" size="icon-sm" className="h-auto w-7" aria-label={`Delete ${sample.name}`} onClick={() => studio.removeSample(index)}>
                 <Trash2 />
               </Button>
             </li>
@@ -171,9 +172,9 @@ export function SampleBank({ slot, onSelect }: { slot: number; onSelect: (slot: 
   );
 }
 
-function ClipShape({ sample }: { sample: SampleSlot }) {
+function ClipShape({ sample, codec }: { sample: SampleSlot; codec: SampleCodec }) {
   const path = useMemo(() => {
-    const pcm = decodeDpcm(sample.bytes);
+    const pcm = codec.decode(sample.bytes);
     const columns = 40;
     const width = Math.max(1, Math.floor(pcm.length / columns));
 
@@ -183,7 +184,7 @@ function ClipShape({ sample }: { sample: SampleSlot }) {
         .reduce((top, value) => Math.max(top, Math.abs(value)), 0.04);
       return `M${column} ${10 - peak * 9}V${10 + peak * 9}`;
     }).join("");
-  }, [sample]);
+  }, [sample, codec]);
 
   return (
     <svg viewBox="0 0 40 20" aria-hidden className="h-5 w-10 shrink-0 text-(--voice)">

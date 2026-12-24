@@ -54,6 +54,8 @@ class StudioProcessor extends AudioWorkletProcessor {
         return player.noteOff(command.voice, command.pitch);
       case "releaseAll":
         return player.releaseAll();
+      case "skipPerformed":
+        return player.skipPerformed(command.voice, command.at);
       case "bend":
         return player.bend(command.voice, command.semitones);
       case "metronome":

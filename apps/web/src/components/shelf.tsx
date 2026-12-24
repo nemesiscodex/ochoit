@@ -131,14 +131,21 @@ function useSongLink() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    try {
-      const song = readSongFromHash(window.location.hash);
+    const follow = () => {
+      try {
+        const song = readSongFromHash(window.location.hash);
 
-      if (song !== null) {
-        void navigate({ to: "/play/$machineId", params: { machineId: song.machine }, hash: window.location.hash.slice(1), replace: true });
+        if (song !== null) {
+          void navigate({ to: "/play/$machineId", params: { machineId: song.machine }, hash: window.location.hash.slice(1), replace: true });
+        }
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "This song link could not be opened.");
       }
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "This song link could not be opened.");
-    }
+    };
+
+    follow();
+    // Pasting a link into a tab already here changes only the hash and loads nothing.
+    window.addEventListener("hashchange", follow);
+    return () => window.removeEventListener("hashchange", follow);
   }, [navigate]);
 }

@@ -3,55 +3,75 @@ import type { PlayOptions } from "../player";
 import { getUnitsPerSecond, type Song } from "../song";
 import { PROCESSOR_NAME, type StudioCommand, type StudioReport } from "./protocol";
 
+const unlockEvents = ["pointerdown", "pointerup", "click", "keydown"] as const;
+const resumeWaitMs = 1500;
+
+/** Must resume inside the event itself: Safari refuses one that comes even a promise later. */
+function resumeOnPress(context: AudioContext) {
+  const resume = () => {
+    if (context.state !== "running") {
+      void context.resume();
+    }
+  };
+  unlockEvents.forEach((type) => window.addEventListener(type, resume, { capture: true }));
+  return () => unlockEvents.forEach((type) => window.removeEventListener(type, resume, { capture: true }));
+}
+
 /** The page's handle on the machine running in the audio thread. */
 export class StudioEngine {
   private song: Song | null = null;
   private latest: StudioReport | null = null;
-  private readonly listeners = new Set<(report: StudioReport) => void>();
 
   private constructor(
     private readonly context: AudioContext,
     private readonly node: AudioWorkletNode,
     private readonly output: GainNode,
+    private readonly stopUnlocking: () => void,
   ) {
     node.port.onmessage = ({ data }: MessageEvent<StudioReport>) => {
       this.latest = data;
-      this.listeners.forEach((listener) => listener(data));
     };
+    context.onstatechange = () => this.onRunningChange?.(this.isRunning);
   }
 
-  /** Must run inside a click, tap or key press, or the browser keeps the sound off. */
+  onRunningChange: ((isRunning: boolean) => void) | null = null;
+
+  get isRunning() {
+    return this.context.state === "running";
+  }
+
+  /**
+   * The browser may hold the sound back until the visitor clicks, taps or presses a key, and it may take it away again
+   * later, for a phone call for example. `isRunning` says which, and any later press turns it back on.
+   */
   static async create(workletUrl: string): Promise<StudioEngine> {
     const context = new AudioContext({ latencyHint: "interactive" });
-    const resumed = context.resume();
+    const stopUnlocking = resumeOnPress(context);
     await context.audioWorklet.addModule(workletUrl);
     const node = new AudioWorkletNode(context, PROCESSOR_NAME, { numberOfInputs: 0, outputChannelCount: [2] });
     const output = context.createGain();
     node.connect(output).connect(context.destination);
-    await resumed;
-    return new StudioEngine(context, node, output);
+    return new StudioEngine(context, node, output, stopUnlocking);
   }
 
   get report() {
     return this.latest;
   }
 
-  async resume() {
-    if (this.context.state !== "running") {
-      await this.context.resume();
+  /** False when the browser still holds the sound back. Its own promise would then never settle. */
+  async resume(): Promise<boolean> {
+    if (!this.isRunning) {
+      await Promise.race([this.context.resume(), new Promise((resolve) => setTimeout(resolve, resumeWaitMs))]);
     }
+
+    return this.isRunning;
   }
 
   dispose() {
-    this.listeners.clear();
+    this.onRunningChange = null;
+    this.context.onstatechange = null;
+    this.stopUnlocking();
     void this.context.close();
-  }
-
-  subscribe(listener: (report: StudioReport) => void) {
-    this.listeners.add(listener);
-    return () => {
-      this.listeners.delete(listener);
-    };
   }
 
   setVolume(volume: number) {
@@ -81,6 +101,10 @@ export class StudioEngine {
 
   releaseAll() {
     this.send({ type: "releaseAll" });
+  }
+
+  skipPerformed(voice: number, at: number) {
+    this.send({ type: "skipPerformed", voice, at });
   }
 
   bend(voice: number, semitones: number) {

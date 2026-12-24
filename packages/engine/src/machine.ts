@@ -99,6 +99,8 @@ export interface MachineCore {
   loadBanks(banks: Banks): void;
   noteOn(voice: number, pitch: number, params: Params): void;
   noteOff(voice: number): void;
+  /** Stops a voice at once, even one that otherwise plays its sound to the end. */
+  cut(voice: number): void;
   /** Pitch wheel, in semitones. */
   bend(voice: number, semitones: number): void;
   /** Bit n silences voice n in the output. The chip itself keeps running. */
@@ -111,8 +113,17 @@ export interface MachineCore {
   render(left: Float32Array, right: Float32Array, scopes: readonly Float32Array[], from: number, to: number): void;
 }
 
+/** Turns recordings into what the machine's memory holds, and back for drawing. */
+export type SampleCodec = {
+  /** Audio from -1 to 1. Picks the best rate that still fits. */
+  encode(name: string, pcm: ArrayLike<number>, inputRate: number): SampleSlot;
+  decode(bytes: Uint8Array): Float32Array;
+};
+
 export type Machine<Id extends string = string> = {
   spec: MachineSpec & { id: Id };
+  /** Needed by a machine with a sample bank. */
+  samples?: SampleCodec;
   createCore(sampleRate: number): MachineCore;
   /** Null for voices that play rows instead of notes. */
   tuning(voiceId: string, pitch: number): Tuning | null;

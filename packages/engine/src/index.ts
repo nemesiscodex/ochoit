@@ -8,4 +8,3 @@ export * from "./recorder";
 export * from "./song";
 export * from "./song-text";
 export * from "./wav";
-export { decodeDpcm, encodeDpcm } from "./machines/nes/dpcm";

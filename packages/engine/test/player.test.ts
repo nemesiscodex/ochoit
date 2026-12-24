@@ -48,10 +48,23 @@ describe("playing a loop", () => {
     const { scopes } = run(player, 1);
     const first = scopes[0]!.findIndex((value) => value > 0) / SAMPLE_RATE;
 
-    expect(first).toBeGreaterThan(2 * stepSeconds - 0.018);
-    expect(first).toBeLessThan(2 * stepSeconds + 0.018);
+    expect(Math.abs(first - 2 * stepSeconds)).toBeLessThan(0.0095);
     expect(isSounding(scopes[0]!, 3 * stepSeconds)).toBe(true);
     expect(isSounding(scopes[0]!, 4 * stepSeconds + 0.02)).toBe(false);
+  });
+
+  it("is neither early nor late on average", () => {
+    const steps = Array.from({ length: 32 }, (_, step) => [step, 0.5, 69] as [number, number, number]);
+    const player = new Player(songWith(steps, { steps: 32, bpm: 133 }), SAMPLE_RATE);
+    player.play();
+    const wave = run(player, 3.5).scopes[0]!;
+    const exact = 60 / 133 / 4;
+    const errors = steps.map(([step]) => {
+      const from = Math.max(0, Math.round((step - 0.3) * exact * SAMPLE_RATE));
+      return (from + wave.subarray(from).findIndex((value) => value > 0)) / SAMPLE_RATE - step * exact;
+    });
+
+    expect(Math.abs(errors.reduce((sum, error) => sum + error, 0) / errors.length)).toBeLessThan(0.003);
   });
 
   it("comes round again and keeps time over many loops", () => {
@@ -137,7 +150,86 @@ describe("playing live", () => {
   });
 });
 
+describe("drums and samples", () => {
+  const drums = getMachine("nes").spec.voices.findIndex((voice) => voice.id === "noise");
+  const hold = { volume: 15, fade: 0, mode: 0 };
+
+  it("does not hit a pad again when another one is let go", () => {
+    const player = new Player(createSong("nes"), SAMPLE_RATE);
+    player.noteOn(drums, 3, hold);
+    player.noteOn(drums, 9, hold);
+    player.noteOff(drums, 9);
+
+    expect(isSounding(run(player, 0.05).scopes[drums]!, 0.02)).toBe(false);
+  });
+
+  it("cuts a long clip when the song stops", () => {
+    const clip = getMachine("nes").samples!.encode("long", Float32Array.from({ length: 24_000 }, (_, i) => Math.sin(i / 9)), 8000);
+    const song = setTrack({ ...createSong("nes"), banks: { samples: [clip], waves: [] } }, "sample", {
+      notes: [{ at: 0, length: UNITS_PER_STEP, pitch: 0, params: { sample: 0 } }],
+    });
+    const player = new Player(song, SAMPLE_RATE);
+    player.play();
+    expect(new Set(run(player, 0.2).scopes[4]).size).toBeGreaterThan(10);
+
+    player.stop();
+    run(player, 0.05);
+    expect(new Set(run(player, 0.2).scopes[4]).size).toBe(1);
+  });
+});
+
+describe("a note recorded slightly early", () => {
+  it("is not played again by the loop a moment later, but is on the next pass", () => {
+    const player = new Player(songWith([]), SAMPLE_RATE);
+    player.play();
+    run(player, 2 * stepSeconds - 0.05);
+    player.setSong(songWith([[2, 1, 69]]));
+    player.skipPerformed(0, 2 * UNITS_PER_STEP);
+    const { scopes } = run(player, 9 * stepSeconds);
+
+    expect(isSounding(scopes[0]!, 0.09)).toBe(false);
+    expect(isSounding(scopes[0]!, 8 * stepSeconds + 0.09)).toBe(true);
+  });
+
+  it("does not lose a note the loop has already gone past", () => {
+    const player = new Player(songWith([[2, 1, 69]]), SAMPLE_RATE);
+    player.play();
+    run(player, 3 * stepSeconds);
+    player.skipPerformed(0, 2 * UNITS_PER_STEP);
+
+    expect(isSounding(run(player, 8 * stepSeconds).scopes[0]!, 7 * stepSeconds + 0.05)).toBe(true);
+  });
+});
+
+it("accents the first beat of every loop, whatever its length", () => {
+  const player = new Player({ ...createSong("nes"), steps: 12 }, SAMPLE_RATE);
+  player.setMetronome(true);
+  player.play();
+  const { left } = run(player, 3);
+  const pitchAt = (beat: number) => {
+    const click = left.subarray(Math.max(0, beat * 0.5 * SAMPLE_RATE - 800), beat * 0.5 * SAMPLE_RATE + 2400);
+    return click.filter((value, index) => index > 0 && value >= 0 && click[index - 1]! < 0).length;
+  };
+
+  expect(pitchAt(3)).toBe(pitchAt(0));
+  expect(pitchAt(3)).toBeGreaterThan(pitchAt(1));
+});
+
 describe("rendering to a file", () => {
+  it.each(machines.map(({ spec }) => spec.id))("starts the %s without a pop", (id) => {
+    const { left } = renderSong({ ...createSong(id), steps: 4 });
+    expect(left.reduce((top, value) => Math.max(top, Math.abs(value)), 0)).toBeLessThan(0.005);
+  });
+
+  it("does not begin the next loop at the end", () => {
+    for (const bpm of [97, 120, 133, 151]) {
+      const song = songWith([[0, 1, 69]], { bpm });
+      const { left } = renderSong(song);
+      const end = Math.round((8 * 48_000 * 15) / bpm);
+      expect(rms(left.subarray(end - 1500))).toBeLessThan(0.002);
+    }
+  });
+
   it.each(machines.map(({ spec }) => spec.id))("makes sound on the %s without clipping", (id) => {
     const { spec } = getMachine(id);
     const song = spec.voices.reduce(

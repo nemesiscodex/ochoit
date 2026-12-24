@@ -8,9 +8,10 @@ export function createFakeEngine() {
     step: 0,
     song: null as Song | null,
     report: null,
-    resume: vi.fn(async () => {}),
+    isRunning: true,
+    onRunningChange: null as ((isRunning: boolean) => void) | null,
+    resume: vi.fn(async () => fake.isRunning),
     dispose: vi.fn(),
-    subscribe: vi.fn(() => () => {}),
     setVolume: vi.fn(),
     setSong: vi.fn((song: Song) => {
       fake.song = song;
@@ -20,6 +21,7 @@ export function createFakeEngine() {
     noteOn: vi.fn(),
     noteOff: vi.fn(),
     releaseAll: vi.fn(),
+    skipPerformed: vi.fn(),
     bend: vi.fn(),
     setMetronome: vi.fn(),
     getHeardPosition: vi.fn(() => fake.step * UNITS_PER_STEP),

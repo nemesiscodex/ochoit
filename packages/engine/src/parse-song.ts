@@ -40,7 +40,14 @@ const songSchema = z.object({
 /** Checks data from outside against the machine it was written for. */
 export function parseSong(machine: MachineId, input: unknown): Song {
   const { spec } = getMachine(machine);
-  const song = songSchema.parse(input);
+  const result = songSchema.safeParse(input);
+
+  if (!result.success) {
+    const where = result.error.issues[0]?.path.join(" ") ?? "";
+    throw new Error(`This song is damaged${where === "" ? "" : `: ${where} has a value Ochoit cannot use`}.`);
+  }
+
+  const song = result.data;
   const units = getSongUnits(song);
 
   return {

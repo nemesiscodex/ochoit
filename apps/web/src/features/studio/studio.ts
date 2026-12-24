@@ -59,7 +59,7 @@ type EditOptions = {
   selection?: readonly number[];
 };
 
-type SoundingKey = { voiceId: string; pitch: number };
+type SoundingKey = { voiceId: string; pitch: number; params: Params };
 
 const historyLimit = 200;
 const maxSoundingKeys = 64;
@@ -86,6 +86,9 @@ export class Studio {
   private readonly sounding = new Map<string, SoundingKey>();
   private readonly sustained = new Set<string>();
   private readonly sustain = new Set<number>();
+  /** The voice the pitch wheel is bending now. */
+  private bentVoice: number | null = null;
+  private isDisposed = false;
 
   constructor(
     song: Song,
@@ -141,6 +144,7 @@ export class Studio {
   }
 
   dispose() {
+    this.isDisposed = true;
     this.midi.dispose();
     this.engine?.dispose();
     this.engine = null;
@@ -149,15 +153,11 @@ export class Studio {
 
   // Audio
 
-  /** Browsers only start sound inside a click, tap or key press. */
+  /** Null while the browser holds the sound back, which it does until a click, tap or key press. */
   async startAudio(): Promise<StudioEngine | null> {
-    if (this.engine !== null) {
-      await this.engine.resume();
-      return this.engine;
-    }
-
     this.starting ??= this.openAudio();
-    return this.starting;
+    const engine = await this.starting;
+    return engine !== null && (await engine.resume()) ? engine : null;
   }
 
   private async openAudio() {
@@ -165,11 +165,20 @@ export class Studio {
 
     try {
       const engine = await this.createEngine();
+
+      if (this.isDisposed) {
+        engine.dispose();
+        return null;
+      }
+
       engine.setVolume(this.state.volume);
       engine.setSong(this.state.song);
       engine.setMetronome(this.state.metronome);
+      engine.onRunningChange = (isRunning) => this.update({ audio: isRunning ? "on" : "off" });
       this.engine = engine;
-      this.update({ audio: "on" });
+      this.update({ audio: engine.isRunning ? "on" : "off" });
+      // Keys pressed while the sound was starting up are still waiting for theirs.
+      this.sounding.forEach(({ voiceId, pitch, params }) => engine.noteOn(this.getVoiceIndex(voiceId), pitch, params));
       return engine;
     } catch {
       this.starting = null;
@@ -189,6 +198,7 @@ export class Studio {
     const engine = await this.startAudio();
 
     if (engine !== null) {
+      this.finishTake();
       engine.play();
       this.update({ transport: "playing" });
     }
@@ -238,12 +248,18 @@ export class Studio {
 
   private finishTake() {
     if (this.state.transport === "recording") {
-      this.commitTake(this.take.releaseAll(this.getTakePosition(performance.now()), this.getTakeOptions()));
+      this.commitTake(
+        this.take.releaseAll(this.getTakePosition(performance.now()), (voiceId) => this.getTakeOptions(voiceId)),
+      );
     }
   }
 
-  private getTakeOptions() {
-    return { songUnits: getSongUnits(this.state.song), snapUnits: getSnapUnits(this.state.snap) };
+  private getTakeOptions(voiceId: string) {
+    return {
+      songUnits: getSongUnits(this.state.song),
+      snapUnits: getSnapUnits(this.state.snap),
+      returnsToHeld: this.getVoice(voiceId).keys.kind === "notes",
+    };
   }
 
   private getTakePosition(pageTime: number) {
@@ -262,6 +278,9 @@ export class Studio {
         notes.reduce((current, { voiceId, note }) => addNotes(current, voiceId, [note]), song),
       { group: `take-${this.takeCount}` },
     );
+    notes
+      .filter(({ isAhead }) => isAhead)
+      .forEach(({ voiceId, note }) => this.engine?.skipPerformed(this.getVoiceIndex(voiceId), note.at));
   }
 
   // Playing notes
@@ -279,18 +298,19 @@ export class Studio {
 
     const voice = this.getVoice(voiceId);
     const params = withVelocity(voice, this.state.sounds[voiceId]!, velocity);
-    this.sounding.set(key, { voiceId, pitch });
+    this.sounding.set(key, { voiceId, pitch, params });
     this.updateHeld();
 
     if (this.engine === null) {
+      void this.startAudio();
       return;
     }
 
-    this.engine.noteOn(this.spec.voices.indexOf(voice), pitch, params);
+    this.engine.noteOn(this.getVoiceIndex(voiceId), pitch, params);
 
     if (this.state.transport === "recording") {
       this.commitTake([
-        this.take.press(voiceId, pitch, params, this.getTakePosition(pageTime), this.getTakeOptions()),
+        this.take.press(voiceId, pitch, params, this.getTakePosition(pageTime), this.getTakeOptions(voiceId)),
       ]);
     }
   }
@@ -305,11 +325,11 @@ export class Studio {
     this.sounding.delete(key);
     this.sustained.delete(key);
     this.updateHeld();
-    this.engine?.noteOff(this.spec.voices.indexOf(this.getVoice(sound.voiceId)), sound.pitch);
+    this.engine?.noteOff(this.getVoiceIndex(sound.voiceId), sound.pitch);
 
     if (this.state.transport === "recording") {
       this.commitTake([
-        this.take.release(sound.voiceId, sound.pitch, this.getTakePosition(pageTime), this.getTakeOptions()),
+        this.take.release(sound.voiceId, sound.pitch, this.getTakePosition(pageTime), this.getTakeOptions(sound.voiceId)),
       ]);
     }
   }
@@ -317,6 +337,20 @@ export class Studio {
   releaseAll() {
     [...this.sounding.keys()].forEach((key) => this.releaseKey(key, performance.now()));
     this.engine?.releaseAll();
+    this.bend(null, 0);
+  }
+
+  /** The wheel bends one voice at a time, and lets go of the last one when it moves to another. */
+  private bend(voice: number | null, semitones: number) {
+    if (this.bentVoice !== null && this.bentVoice !== voice) {
+      this.engine?.bend(this.bentVoice, 0);
+    }
+
+    if (voice !== null) {
+      this.engine?.bend(voice, semitones);
+    }
+
+    this.bentVoice = semitones === 0 ? null : voice;
   }
 
   /** Plays one note briefly, for feedback while editing. Quiet during playback, where it would only get in the way. */
@@ -326,7 +360,7 @@ export class Studio {
     }
 
     const { engine } = this;
-    const voice = this.spec.voices.findIndex((candidate) => candidate.id === voiceId);
+    const voice = this.getVoiceIndex(voiceId);
     engine.noteOn(voice, pitch, params);
     setTimeout(() => engine.noteOff(voice, pitch), 140);
   }
@@ -388,12 +422,13 @@ export class Studio {
       case "allOff":
         this.sustain.delete(event.channel);
         this.releaseChannel(event.channel, pageTime, this.sounding.keys());
+        this.bend(null, 0);
         return;
       case "bend": {
         const voice = this.getMidiVoice(event.channel);
 
         if (voice !== undefined) {
-          this.engine?.bend(this.spec.voices.indexOf(voice), event.semitones);
+          this.bend(this.getVoiceIndex(voice.id), event.semitones);
         }
 
         return;
@@ -445,6 +480,7 @@ export class Studio {
   }
 
   undo() {
+    this.splitTake();
     const song = this.past.at(-1);
 
     if (song !== undefined) {
@@ -456,6 +492,7 @@ export class Studio {
   }
 
   redo() {
+    this.splitTake();
     const [song, ...rest] = this.future;
 
     if (song !== undefined) {
@@ -463,6 +500,14 @@ export class Studio {
       this.past = [...this.past, this.state.song];
       this.group = null;
       this.showSong(song, []);
+    }
+  }
+
+  /** Writes down keys held in a running take, so undo and redo step over whole notes and the take goes on. */
+  private splitTake() {
+    if (this.state.transport === "recording") {
+      this.finishTake();
+      this.takeCount += 1;
     }
   }
 
@@ -492,6 +537,7 @@ export class Studio {
 
   selectVoice(voiceId: string) {
     if (voiceId !== this.state.voiceId) {
+      this.bend(null, 0);
       this.update({ voiceId, selection: [] });
       this.updateHeld();
     }
@@ -579,10 +625,16 @@ export class Studio {
     }
   }
 
+  /** Changes only the sound the next notes get. */
+  setNextSound(voiceId: string, controlId: string, value: number) {
+    const { sounds } = this.state;
+    this.update({ sounds: { ...sounds, [voiceId]: { ...sounds[voiceId]!, [controlId]: value } } });
+  }
+
   /** Changes the selected notes, and the sound of the next ones. */
   setSound(controlId: string, value: number) {
-    const { voiceId, sounds, selection } = this.state;
-    this.update({ sounds: { ...sounds, [voiceId]: { ...sounds[voiceId]!, [controlId]: value } } });
+    const { voiceId, selection } = this.state;
+    this.setNextSound(voiceId, controlId, value);
 
     if (selection.length > 0) {
       this.edit(
@@ -609,11 +661,47 @@ export class Studio {
     this.edit(doubleSong);
   }
 
-  /** Muting is a listening aid, so it stays out of the undo history. */
+  /** Muting is a listening aid, not an edit. The whole history takes the change, so undo never flips it back. */
   toggleTrack(voiceId: string, flag: "muted" | "solo") {
-    const song = setTrack(this.state.song, voiceId, { [flag]: !getTrack(this.state.song, voiceId)[flag] });
+    const isOn = !getTrack(this.state.song, voiceId)[flag];
+    const apply = (song: Song) => setTrack(song, voiceId, { [flag]: isOn });
+    const song = apply(this.state.song);
+    this.past = this.past.map(apply);
+    this.future = this.future.map(apply);
     this.engine?.setSong(song);
     this.update({ song });
+  }
+
+  /** Takes a clip out of the bank. Later clips move up one slot, so the notes that play them follow. */
+  removeSample(slot: number) {
+    const users = this.spec.voices.flatMap((voice) =>
+      voice.controls
+        .filter((control) => control.kind === "slot" && control.bank === "samples")
+        .map((control) => ({ voiceId: voice.id, controlId: control.id })),
+    );
+
+    this.edit((song) =>
+      users.reduce<Song>(
+        (current, { voiceId, controlId }) =>
+          setTrack(current, voiceId, {
+            notes: getTrack(current, voiceId).notes.flatMap((note) => {
+              const used = note.params[controlId] ?? 0;
+              return used === slot
+                ? []
+                : [used > slot ? { ...note, params: { ...note.params, [controlId]: used - 1 } } : note];
+            }),
+          }),
+        { ...song, banks: { ...song.banks, samples: song.banks.samples.filter((_, index) => index !== slot) } },
+      ),
+    );
+
+    for (const { voiceId, controlId } of users) {
+      const next = this.state.sounds[voiceId]![controlId] ?? 0;
+
+      if (next > 0 && next >= slot) {
+        this.setNextSound(voiceId, controlId, next - 1);
+      }
+    }
   }
 
   setBanks(banks: Partial<Banks>, group?: string) {
@@ -626,6 +714,10 @@ export class Studio {
 
   setOctave(octave: number) {
     this.update({ octave: clamp(octave, 1, 7) });
+  }
+
+  private getVoiceIndex(voiceId: string) {
+    return this.spec.voices.indexOf(this.getVoice(voiceId));
   }
 
   getVoice(voiceId: string): VoiceSpec {

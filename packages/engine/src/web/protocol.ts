@@ -12,6 +12,7 @@ export type StudioCommand =
   | { type: "noteOn"; voice: number; pitch: number; params: Params }
   | { type: "noteOff"; voice: number; pitch: number }
   | { type: "releaseAll" }
+  | { type: "skipPerformed"; voice: number; at: number }
   | { type: "bend"; voice: number; semitones: number }
   | { type: "metronome"; on: boolean };
 

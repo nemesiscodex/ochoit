@@ -15,60 +15,88 @@ export function getSnapUnits(snap: SnapId) {
   return snapOptions.find((option) => option.id === snap)!.units;
 }
 
-type OpenNote = { voiceId: string; pitch: number; params: Params; from: number };
+type HeldKey = { pitch: number; params: Params };
+type OpenVoice = {
+  /** Keys down on this voice, oldest first. The newest one sounds, exactly as the player does it. */
+  held: HeldKey[];
+  from: number;
+};
+
+export type TakeOptions = {
+  songUnits: number;
+  snapUnits: number;
+  /** Whether letting go returns to a key still held. True for melodies, false for drums. */
+  returnsToHeld: boolean;
+};
+
+export type TakenNote = {
+  voiceId: string;
+  note: Note;
+  /** The note was let go before the step it snapped to, so the loop has yet to reach it. */
+  isAhead: boolean;
+};
 
 /**
  * Turns keys pressed over a running loop into notes. Positions are song units that keep growing across loops, so a
  * key held over the loop point still has a length.
  */
 export class TakeRecorder {
-  private open: OpenNote[] = [];
+  private readonly voices = new Map<string, OpenVoice>();
 
   /** Ends the note already sounding on that voice, since the hardware plays one at a time. */
   press(voiceId: string, pitch: number, params: Params, at: number, options: TakeOptions): TakenNote | null {
-    const replaced = this.closeVoice(voiceId, at, options);
-    this.open.push({ voiceId, pitch, params, from: at });
+    const open = this.voices.get(voiceId);
+    const replaced = open === undefined ? null : createNote(voiceId, open, at, options);
+    const held = (open?.held ?? []).filter((key) => key.pitch !== pitch);
+    this.voices.set(voiceId, { held: [...held, { pitch, params }], from: at });
     return replaced;
   }
 
   release(voiceId: string, pitch: number, at: number, options: TakeOptions): TakenNote | null {
-    const index = this.open.findIndex((note) => note.voiceId === voiceId && note.pitch === pitch);
-    return index === -1 ? null : this.close(index, at, options);
-  }
+    const open = this.voices.get(voiceId);
 
-  releaseAll(at: number, options: TakeOptions): TakenNote[] {
-    const notes: TakenNote[] = [];
-
-    while (this.open.length > 0) {
-      const note = this.close(0, at, options);
-
-      if (note !== null) {
-        notes.push(note);
-      }
-    }
-
-    return notes;
-  }
-
-  private closeVoice(voiceId: string, at: number, options: TakeOptions) {
-    const index = this.open.findIndex((note) => note.voiceId === voiceId);
-    return index === -1 ? null : this.close(index, at, options);
-  }
-
-  private close(index: number, to: number, { songUnits, snapUnits }: TakeOptions): TakenNote | null {
-    const [{ voiceId, pitch, params, from }] = this.open.splice(index, 1) as [OpenNote];
-    const start = Math.round(from / snapUnits) * snapUnits;
-
-    // Played during the count-in, and not just early for the first beat.
-    if (start < 0) {
+    if (open === undefined) {
       return null;
     }
 
-    const length = Math.max(snapUnits, Math.round((to - from) / snapUnits) * snapUnits);
-    const at = Math.max(0, start % songUnits);
-    return { voiceId, note: { at, length: Math.min(length, songUnits - at), pitch, params } };
+    const held = open.held.filter((key) => key.pitch !== pitch);
+
+    if (open.held.at(-1)?.pitch !== pitch) {
+      this.voices.set(voiceId, { ...open, held });
+      return null;
+    }
+
+    if (held.length > 0 && options.returnsToHeld) {
+      this.voices.set(voiceId, { held, from: at });
+    } else {
+      this.voices.delete(voiceId);
+    }
+
+    return createNote(voiceId, open, at, options);
+  }
+
+  releaseAll(at: number, getOptions: (voiceId: string) => TakeOptions): (TakenNote | null)[] {
+    const notes = [...this.voices].map(([voiceId, open]) => createNote(voiceId, open, at, getOptions(voiceId)));
+    this.voices.clear();
+    return notes;
   }
 }
 
-export type TakeOptions = { songUnits: number; snapUnits: number };
-export type TakenNote = { voiceId: string; note: Note };
+function createNote(
+  voiceId: string,
+  { held, from }: OpenVoice,
+  to: number,
+  { songUnits, snapUnits }: TakeOptions,
+): TakenNote | null {
+  const { pitch, params } = held.at(-1)!;
+  const start = Math.round(from / snapUnits) * snapUnits;
+
+  // Played during the count-in, and not just early for the first beat.
+  if (start < 0) {
+    return null;
+  }
+
+  const length = Math.max(snapUnits, Math.round((to - from) / snapUnits) * snapUnits);
+  const at = Math.max(0, start % songUnits);
+  return { voiceId, note: { at, length: Math.min(length, songUnits - at), pitch, params }, isAhead: start > to };
+}

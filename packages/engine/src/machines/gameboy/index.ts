@@ -294,6 +294,10 @@ class GameBoyCore implements MachineCore {
     this.writePeriod(voice, state.period, TRIGGER);
   }
 
+  cut(voice: number) {
+    this.noteOff(voice);
+  }
+
   noteOff(voice: number) {
     const state = this.states[voice]!;
 

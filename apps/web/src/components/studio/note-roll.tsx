@@ -43,6 +43,7 @@ type Cursor = { at: number; pitch: number };
 
 const resizeEdge = 7;
 const tapSlop = 8;
+const doubleClickMs = 700;
 let dragCount = 0;
 
 /** The notes of the selected voice, pitch upward and time across. */
@@ -58,6 +59,7 @@ export function NoteRoll() {
   const gridRef = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const lastLength = useRef(UNITS_PER_STEP);
+  const lastAdded = useRef({ at: -1, time: 0 });
   const [cursor, setCursor] = useState<Cursor | null>(null);
   const [marquee, setMarquee] = useState<Marquee | null>(null);
 
@@ -113,6 +115,7 @@ export function NoteRoll() {
     const params = studio.getState().sounds[voice.id]!;
     studio.addNote({ at, pitch, length: voice.oneShot ? UNITS_PER_STEP : lastLength.current, params }, { group });
     studio.preview(voice.id, pitch, params);
+    lastAdded.current = { at, time: performance.now() };
     setCursor({ at, pitch });
   }
 
@@ -279,10 +282,13 @@ export function NoteRoll() {
     }
   }
 
-  function removeNoteUnder(target: EventTarget) {
-    const at = getNoteAt(target);
+  // Dragging captures the pointer, so the event names the grid and not the note under it.
+  function removeNoteAt(event: { clientX: number; clientY: number }) {
+    const { unit, pitch } = getSpot(event);
+    const at = track.notes.find((note) => note.pitch === pitch && unit >= note.at && unit < note.at + note.length)?.at;
+    const isNew = at === lastAdded.current.at && performance.now() - lastAdded.current.time < doubleClickMs;
 
-    if (at !== null) {
+    if (at !== undefined && !isNew) {
       studio.select([at]);
       studio.deleteSelected();
     }
@@ -393,9 +399,9 @@ export function NoteRoll() {
           }}
           onContextMenu={(event) => {
             event.preventDefault();
-            removeNoteUnder(event.target);
+            removeNoteAt(event);
           }}
-          onDoubleClick={(event) => removeNoteUnder(event.target)}
+          onDoubleClick={removeNoteAt}
           onKeyDown={handleKeyDown}
           onBlur={() => setCursor(null)}
         >

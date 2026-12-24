@@ -1,10 +1,10 @@
 import { createDefaultSongDocument, serializeSongShareText, buildSongShareUrl } from "ochoit-lib";
+import { deflateRaw } from "pako";
 import { describe, expect, it } from "vitest";
 
 import {
   createSong,
   createSongLink,
-  encodeDpcm,
   getInitialParams,
   getMachine,
   parseSongText,
@@ -36,7 +36,7 @@ function createFullSong(machine: MachineId): Song {
 
   return spec.banks.samples === undefined
     ? song
-    : { ...song, banks: { ...song.banks, samples: [encodeDpcm("kick", [0, 0.5, 1, 0.5, 0, -1, 0, 0.3], 8000)] } };
+    : { ...song, banks: { ...song.banks, samples: [getMachine(machine).samples!.encode("kick", [0, 0.5, 1, 0.5, 0, -1, 0, 0.3], 8000)] } };
 }
 
 describe.each(["nes", "gameboy"] as const)("%s songs", (machine) => {
@@ -87,6 +87,27 @@ describe("data from outside", () => {
     ],
   ])("explains %s", (_, read, message) => {
     expect(read).toThrow(message);
+  });
+
+  it("explains a value out of range in words", () => {
+    expect(() => parseSongText(JSON.stringify({ ...saved(), bpm: 1000 }))).toThrow(/^This song is damaged: bpm/);
+  });
+
+  it("opens a file whose title looks like a link", () => {
+    expect(parseSongText(JSON.stringify({ ...saved(), title: "see #song=1" })).title).toBe("see #song=1");
+  });
+
+  it("refuses a tiny old link that claims millions of steps", () => {
+    const started = performance.now();
+    expect(() => readSongFromHash("#song=v5.Ywhg_v__v_1_hv8MKAgA")).toThrow(/incomplete or damaged/);
+    expect(performance.now() - started).toBeLessThan(100);
+  });
+
+  it("refuses a link that unpacks to something huge", () => {
+    const bomb = deflateRaw(new Uint8Array(40_000_000));
+    const payload = Buffer.from(bomb).toString("base64url");
+    expect(() => readSongFromHash(`#song=o2.${payload}`)).toThrow(/too large/);
+    expect(() => readSongFromHash(`#song=v5.${payload}`)).toThrow(/incomplete or damaged/);
   });
 
   it("fills in a control that did not exist when the song was saved", () => {

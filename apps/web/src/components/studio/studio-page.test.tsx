@@ -1,6 +1,6 @@
 import { createSong, createSongLink, parseSongText, serializeSong, UNITS_PER_STEP } from "@ochoit/engine";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import type { AnchorHTMLAttributes } from "react";
+import { StrictMode, type AnchorHTMLAttributes } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createFakeEngine } from "@/features/studio/fake-engine";
@@ -115,6 +115,24 @@ describe("the studio", () => {
 
     expect(name.value).toBe("Theirs");
     expect(window.location.hash).toBe("");
+
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(name.value).toBe("Mine");
+  });
+
+  it("keeps both the linked song and yours after a reload, and after a second link", () => {
+    const open = (title: string) => {
+      const link = createSongLink("http://localhost", { ...createSong("nes"), title });
+      window.history.replaceState(null, "", `/play/nes${new URL(link).hash}`);
+      render(<StudioPage machineId="nes" />, { wrapper: StrictMode });
+      cleanup();
+    };
+    localStorage.setItem("ochoit.song.nes", serializeSong({ ...createSong("nes"), title: "Mine" }));
+    open("First");
+    open("Second");
+    render(<StudioPage machineId="nes" />, { wrapper: StrictMode });
+    const name = screen.getByRole<HTMLInputElement>("textbox", { name: "Song name" });
+    expect(name.value).toBe("Second");
 
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(name.value).toBe("Mine");

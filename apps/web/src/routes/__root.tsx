@@ -1,3 +1,4 @@
+import { machines } from "@ochoit/engine";
 import { Toaster } from "@ochoit/ui/components/toast";
 import { HeadContent, Outlet, Scripts, createRootRouteWithContext } from "@tanstack/react-router";
 
@@ -8,7 +9,7 @@ export interface RouterAppContext {}
 const siteUrl = "https://ochoit.nemesiscodex.org";
 const siteTitle = "Ochoit: play real 8-bit sound chips in your browser";
 const siteDescription =
-  "Pick an NES or a Game Boy and play its real sound chip. Plug in a MIDI keyboard, record loops, export WAV, or share a song by link.";
+  `Play the real sound chips of the ${machines.map(({ spec }) => spec.name).join(" and ")}. Plug in a MIDI keyboard, record loops, export WAV, or share a song by link.`;
 const ogImageUrl = `${siteUrl}/og-cover.png`;
 const logoUrl = `${siteUrl}/ochoit-logo.png`;
 
