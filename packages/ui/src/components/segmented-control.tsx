@@ -14,7 +14,7 @@ function SegmentedControl({ className, children, ...props }: StyledContainerProp
       )}
       {...props}
     >
-      <SegmentedControlIndicator className="absolute top-(--segmented-control-indicator-top) left-(--segmented-control-indicator-left) h-(--segmented-control-indicator-height) w-(--segmented-control-indicator-width) rounded-[4px] bg-ink shadow-[0_0_10px_color-mix(in_srgb,var(--ink)_35%,transparent)] transition-[left,width] duration-150 ease-out" />
+      <SegmentedControlIndicator className="absolute top-(--segmented-control-indicator-top) left-(--segmented-control-indicator-left) h-(--segmented-control-indicator-height) w-(--segmented-control-indicator-width) rounded-[4px] bg-ink transition-[left,width] duration-150 ease-out" />
       {children}
     </SegmentedControlPart>
   );

@@ -50,7 +50,7 @@ function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 function DialogTitle({ className, ...props }: StyledProps<typeof DialogTitlePart>) {
-  return <DialogTitlePart className={cn("font-screen text-[28px] leading-none font-normal", className)} {...props} />;
+  return <DialogTitlePart className={cn("font-display text-[26px] leading-none font-semibold", className)} {...props} />;
 }
 
 function DialogDescription({ className, ...props }: StyledProps<typeof DialogDescriptionPart>) {

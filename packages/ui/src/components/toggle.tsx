@@ -9,11 +9,11 @@ const toggleVariants = cva(
       variant: {
         default:
           "border-line-strong bg-transparent text-ink-muted hover:bg-surface-2 hover:text-ink data-pressed:border-ink data-pressed:bg-ink data-pressed:text-surface-0",
-        band: "border-band-edge bg-linear-to-b from-band-raised to-band-raised-lo text-band-muted shadow-raised hover:text-band-ink data-pressed:translate-y-px data-pressed:from-surface-sunken data-pressed:to-band-raised-lo data-pressed:text-beam data-pressed:shadow-pressed data-pressed:[&_svg]:drop-shadow-[0_0_4px_rgb(200_225_255/0.8)]",
+        band: "border-band-edge bg-linear-to-b from-band-raised to-band-raised-lo text-band-muted shadow-raised hover:text-band-ink data-pressed:translate-y-px data-pressed:from-surface-sunken data-pressed:to-band-raised-lo data-pressed:text-band-ink data-pressed:shadow-pressed",
         signal:
           "border-line-strong bg-transparent text-ink-muted hover:bg-surface-2 hover:text-ink data-pressed:border-signal-edge data-pressed:bg-signal data-pressed:text-signal-ink",
         screen:
-          "border-screen-edge bg-screen-edge/10 text-screen-ink hover:bg-screen-edge/25 data-pressed:border-screen-ink data-pressed:bg-screen-ink data-pressed:text-glass data-pressed:shadow-[0_0_10px_rgb(170_205_255/0.45)]",
+          "border-screen-edge bg-transparent text-screen-ink hover:bg-screen-lit data-pressed:border-screen-ink data-pressed:bg-screen-ink data-pressed:text-screen",
       },
       size: {
         default: "h-9 px-3",

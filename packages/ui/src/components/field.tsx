@@ -15,7 +15,7 @@ function FieldLabel({ className, ...props }: StyledProps<typeof FieldLabelPart>)
 }
 
 function FieldDescription({ className, ...props }: StyledProps<typeof FieldDescriptionPart>) {
-  return <FieldDescriptionPart className={cn("text-xs leading-snug text-ink-faint", className)} {...props} />;
+  return <FieldDescriptionPart className={cn("text-xs leading-snug text-ink-muted", className)} {...props} />;
 }
 
 function FieldError({ className, ...props }: StyledProps<typeof FieldErrorPart>) {

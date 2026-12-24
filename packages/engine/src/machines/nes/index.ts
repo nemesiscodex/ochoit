@@ -8,7 +8,7 @@ import {
   type Params,
   type VoiceSpec,
 } from "../../machine";
-import { centsBetween, midiToHz } from "../../pitch";
+import { centsBetween, formatRate, midiToHz } from "../../pitch";
 import { Apu2A03, DMC_MEMORY_BYTES, dutyPatterns, NES_CLOCK_HZ, noisePeriods } from "./apu";
 import { DPCM_MAX_BYTES, DPCM_START_LEVEL, dpcmRates } from "./dpcm";
 
@@ -152,10 +152,6 @@ const voices = [
 
 const SAMPLE_SLOTS = 4;
 const slotBytes = DMC_MEMORY_BYTES / SAMPLE_SLOTS;
-
-function formatRate(hz: number) {
-  return hz >= 1000 ? `${(hz / 1000).toFixed(hz >= 10_000 ? 0 : 1)} kHz` : `${Math.round(hz)} Hz`;
-}
 
 function getTimer(voice: number, pitch: number) {
   // The triangle takes 32 steps per cycle on the full clock, the pulses 8 steps on half of it.

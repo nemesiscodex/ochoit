@@ -29,7 +29,7 @@ function MenuContent({ className, sideOffset = 6, ...props }: StyledProps<typeof
 }
 
 const itemClass =
-  "relative flex min-h-8 cursor-pointer pointer-coarse:min-h-[44px] items-center gap-2 rounded-[5px] px-2 py-1.5 outline-none select-none data-highlighted:bg-band-raised data-disabled:cursor-not-allowed data-disabled:opacity-45 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-ink-muted";
+  "relative flex min-h-8 cursor-pointer pointer-coarse:min-h-[44px] items-center gap-2 rounded-[5px] px-2 py-1.5 outline-none select-none data-highlighted:bg-ink data-highlighted:text-surface-2 data-highlighted:[&_*]:text-surface-2 data-disabled:cursor-not-allowed data-disabled:opacity-45 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-ink-muted";
 
 function MenuItem({ className, ...props }: StyledProps<typeof MenuItemPart>) {
   return <MenuItemPart className={cn(itemClass, className)} {...props} />;
@@ -51,11 +51,11 @@ function MenuSeparator({ className, ...props }: StyledProps<typeof MenuSeparator
 }
 
 function MenuGroupLabel({ className, ...props }: StyledProps<typeof MenuGroupLabelPart>) {
-  return <MenuGroupLabelPart className={cn("px-2 pt-1.5 pb-1 text-xs font-medium text-ink-faint", className)} {...props} />;
+  return <MenuGroupLabelPart className={cn("px-2 pt-1.5 pb-1 text-xs font-medium text-ink-muted", className)} {...props} />;
 }
 
 function MenuShortcut({ className, ...props }: StyledProps<typeof MenuShortcutPart>) {
-  return <MenuShortcutPart className={cn("ml-auto pl-4 text-xs text-ink-faint", className)} {...props} />;
+  return <MenuShortcutPart className={cn("ml-auto pl-4 text-xs text-ink-muted", className)} {...props} />;
 }
 
 export {

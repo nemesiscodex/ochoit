@@ -49,8 +49,8 @@ function Slider({
           className={cn(
             "relative w-full rounded-full",
             look === "fader"
-              ? "h-1.5 bg-surface-sunken shadow-[inset_0_1px_2px_rgb(0_0_0/0.8),0_0_0_1px_var(--line-strong)]"
-              : "h-1 bg-line-strong shadow-[0_0_6px_color-mix(in_srgb,var(--slider-accent)_40%,transparent)]",
+              ? "h-1.5 bg-surface-sunken shadow-[inset_0_1px_2px_rgb(0_0_0/0.35),0_0_0_1px_var(--line-strong)]"
+              : "h-1 bg-line-strong",
           )}
         >
           <SliderIndicator className="h-full rounded-full bg-(--slider-accent)" />
@@ -60,7 +60,7 @@ function Slider({
               "top-1/2 -translate-x-1/2 -translate-y-1/2 transition-[scale] duration-100 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus data-dragging:scale-110",
               look === "fader"
                 ? "fader-cap h-5 w-3.5 rounded-[3px]"
-                : "h-4 w-2 rounded-[2px] bg-white shadow-[0_0_6px_var(--slider-accent)]",
+                : "h-4 w-2 rounded-[2px] bg-screen-ink",
             )}
           />
         </SliderTrack>

@@ -1,5 +1,11 @@
+export * from "./legacy";
 export * from "./machine";
 export * from "./machines";
+export * from "./parse-song";
 export * from "./pitch";
 export * from "./player";
+export * from "./recorder";
 export * from "./song";
+export * from "./song-text";
+export * from "./wav";
+export { decodeDpcm, encodeDpcm } from "./machines/nes/dpcm";

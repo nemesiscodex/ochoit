@@ -35,3 +35,7 @@ export function parseNoteName(name: string): number {
 
   return (octave + 1) * 12 + index;
 }
+
+export function formatRate(hz: number) {
+  return hz >= 1000 ? `${(hz / 1000).toFixed(hz >= 10_000 ? 0 : 1)} kHz` : `${Math.round(hz)} Hz`;
+}

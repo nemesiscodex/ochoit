@@ -5,73 +5,135 @@
 @source "../**/*.{ts,tsx}";
 
 /*
- * Ochoit is the TV the NES was plugged into. The case (band, inspector, dialogs) is dark plastic; the sequencer is
- * the glowing glass. `crt-glass` re-points the surface and ink tokens at the glass, so a kit component inside it takes
- * the screen's colours without a second set of class names. Voice colours only ever mean "this voice".
+ * Every machine is a case (the plastic you touch) and a screen (where the music is). `data-machine` picks the plastic.
+ * Inside `screen`, the same surface and ink tokens point at the screen, so a kit component takes the right colours
+ * without a second set of class names. With no machine chosen, this is the dark shop the consoles stand in.
  */
 :root {
   color-scheme: dark;
 
-  --surface-0: #1e1c21;
-  --surface-1: #242227;
-  --surface-2: #2b2930;
-  --surface-sunken: #141317;
-  --band: #26242a;
-  --band-raised: #34323a;
-  --band-raised-lo: #27252b;
-  --band-edge: #8a8691;
-  --band-ink: #efe9dd;
-  --band-muted: #ada7b2;
-  --ink: #efe9dd;
-  --ink-muted: #ada7b2;
-  --ink-faint: #a29ca8;
-  --line: #3a3740;
-  --line-strong: #8a8691;
-  --signal: #c8202b;
-  --signal-hover: #b01b25;
+  --surface-0: #14121b;
+  --surface-1: #1d1a27;
+  --surface-2: #2a2637;
+  --surface-sunken: #0e0c14;
+  --band: #14121b;
+  --band-raised: #2f2b3d;
+  --band-raised-lo: #24202f;
+  --band-edge: #8d86a3;
+  --band-ink: #f3f0fa;
+  --band-muted: #b4adc6;
+  --ink: #f3f0fa;
+  --ink-muted: #b4adc6;
+  --line: #373248;
+  --line-strong: #8d86a3;
+  --edge-light: rgb(255 255 255 / 0.1);
+  --edge-dark: rgb(0 0 0 / 0.5);
+  --signal: #c3202c;
+  --signal-hover: #a81722;
   --signal-edge: #ef6a72;
-  --signal-text: #ff8088;
+  --signal-text: #ff8d94;
   --signal-ink: #ffffff;
-  --go: #3ee07f;
-  --go-hover: #5ef095;
+  --go: #35d673;
+  --go-hover: #58e58e;
   --go-edge: #a6f7c6;
   --go-ink: #03150a;
   --focus: #ffffff;
-  --scrim: rgb(5 4 8 / 0.62);
+  --scrim: rgb(8 6 14 / 0.66);
 
-  --glass: #050912;
-  --glass-lit: #0b1428;
-  --screen-ink: #dbe8ff;
-  --screen-muted: #93a7cc;
-  --screen-edge: #5a74a6;
-  --graticule: rgb(90 130 210 / 0.16);
-  --beam: #eef5ff;
-  --glow: rgb(160 200 255 / 0.55);
+  --screen: #0a0a12;
+  --screen-lit: #14141f;
+  --screen-ink: #eceaf6;
+  --screen-muted: #a5a3be;
+  --screen-line: rgb(150 150 200 / 0.13);
+  --screen-line-strong: rgb(150 150 200 / 0.34);
+  --screen-edge: #6c6a8c;
+  --screen-row: rgb(150 150 200 / 0.07);
+  --playhead: #ffffff;
 
-  --voice-pulse1: #fca044;
-  --voice-pulse2: #3cbcfc;
-  --voice-triangle: #58f898;
-  --voice-noise: #9878f8;
-  --voice-sample: #f878f8;
+  --voice-1: #fca044;
+  --voice-2: #3cbcfc;
+  --voice-3: #58d854;
+  --voice-4: #b8b8c8;
+  --voice-5: #f878f8;
   --voice-ink: #0a0610;
+}
 
-  /* The bright core of a voice's trace: 62% voice, 38% white. Hex because canvas cannot resolve color-mix(). */
-  --trace-pulse1: #fdc48b;
-  --trace-pulse2: #86d5fd;
-  --trace-triangle: #97fbbf;
-  --trace-noise: #bfabfb;
-  --trace-sample: #fbabfb;
+/* The front-loading NES: warm grey plastic, a black band and red lettering, plugged into a black TV. */
+[data-machine="nes"] {
+  color-scheme: light;
 
-  --shadow-raised: inset 0 1px 0 rgb(255 255 255 / 0.09), 0 2px 0 #0d0c0f;
-  --shadow-pressed: inset 0 2px 3px rgb(0 0 0 / 0.55), 0 1px 0 #0d0c0f;
-  --shadow-pop: 0 18px 44px -14px rgb(0 0 0 / 0.8), 0 2px 8px rgb(0 0 0 / 0.45);
+  --surface-0: #cbc6bc;
+  --surface-1: #dcd8cf;
+  --surface-2: #ebe8e1;
+  --surface-sunken: #bdb8ad;
+  --band: #1a191e;
+  --band-raised: #37353e;
+  --band-raised-lo: #28262e;
+  --band-edge: #837e8a;
+  --band-ink: #f1ede4;
+  --band-muted: #b5b0ba;
+  --ink: #1c1a20;
+  --ink-muted: #4f4b55;
+  --line: #b2ac9f;
+  --line-strong: #706b64;
+  --edge-light: rgb(255 255 255 / 0.75);
+  --edge-dark: rgb(60 54 44 / 0.45);
+  --signal-edge: #8f121c;
+  --signal-text: #a31520;
+  --go-edge: #157a43;
+  --focus: #1c1a20;
+}
+
+/* The original Game Boy: grey plastic, a slate bezel, maroon buttons, navy print and a pea-green screen of four shades. */
+[data-machine="gameboy"] {
+  color-scheme: light;
+
+  --surface-0: #c4c0b8;
+  --surface-1: #d4d1ca;
+  --surface-2: #e5e3dd;
+  --surface-sunken: #b5b1a8;
+  --band: #4a4e60;
+  --band-raised: #656a80;
+  --band-raised-lo: #575c71;
+  --band-edge: #a9aec0;
+  --band-ink: #f6f6f8;
+  --band-muted: #d0d3de;
+  --ink: #20234a;
+  --ink-muted: #474a6c;
+  --line: #aba79d;
+  --line-strong: #6b6875;
+  --edge-light: rgb(255 255 255 / 0.7);
+  --edge-dark: rgb(50 48 60 / 0.45);
+  --signal: #9b2257;
+  --signal-hover: #821a48;
+  --signal-edge: #6c1239;
+  --signal-text: #86164a;
+  --go-edge: #157a43;
+  --focus: #20234a;
+
+  --screen: #8fa31a;
+  --screen-lit: #9eb32a;
+  --screen-ink: #0f260e;
+  --screen-muted: #213c12;
+  --screen-line: rgb(15 56 15 / 0.17);
+  --screen-line-strong: rgb(15 56 15 / 0.42);
+  --screen-edge: #2f4d16;
+  --screen-row: rgb(15 56 15 / 0.08);
+  --playhead: #0f260e;
+
+  --voice-1: #17350f;
+  --voice-2: #17350f;
+  --voice-3: #17350f;
+  --voice-4: #17350f;
+  --voice-5: #17350f;
+  --voice-ink: #d3e47a;
 }
 
 @theme inline {
   --font-sans: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", ui-sans-serif, system-ui, sans-serif;
-  --font-screen: "VT323", ui-monospace, monospace;
+  --font-display: "Pixelify Sans", ui-monospace, monospace;
+  --font-label: "Silkscreen", ui-monospace, monospace;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
-  --font-wordmark: "Silkscreen", "VT323", monospace;
 
   --ease-snap: cubic-bezier(0.23, 1, 0.32, 1);
 
@@ -87,7 +149,6 @@
   --color-band-muted: var(--band-muted);
   --color-ink: var(--ink);
   --color-ink-muted: var(--ink-muted);
-  --color-ink-faint: var(--ink-faint);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
   --color-signal: var(--signal);
@@ -101,27 +162,23 @@
   --color-go-ink: var(--go-ink);
   --color-focus: var(--focus);
   --color-scrim: var(--scrim);
-  --color-glass: var(--glass);
-  --color-glass-lit: var(--glass-lit);
+  --color-screen: var(--screen);
+  --color-screen-lit: var(--screen-lit);
   --color-screen-ink: var(--screen-ink);
   --color-screen-muted: var(--screen-muted);
+  --color-screen-line: var(--screen-line);
+  --color-screen-line-strong: var(--screen-line-strong);
   --color-screen-edge: var(--screen-edge);
-  --color-graticule: var(--graticule);
-  --color-beam: var(--beam);
-  --color-glow: var(--glow);
-  --color-voice-pulse1: var(--voice-pulse1);
-  --color-voice-pulse2: var(--voice-pulse2);
-  --color-voice-triangle: var(--voice-triangle);
-  --color-voice-noise: var(--voice-noise);
-  --color-voice-sample: var(--voice-sample);
+  --color-screen-row: var(--screen-row);
+  --color-playhead: var(--playhead);
   --color-voice-ink: var(--voice-ink);
 
-  --radius-control: 6px;
-  --radius-panel: 14px;
+  --radius-control: 5px;
+  --radius-panel: 10px;
 
-  --shadow-raised: var(--shadow-raised);
-  --shadow-pressed: var(--shadow-pressed);
-  --shadow-pop: var(--shadow-pop);
+  --shadow-raised: inset 0 1px 0 var(--edge-light), inset 0 -2px 0 rgb(0 0 0 / 0.12), 0 2px 0 var(--edge-dark);
+  --shadow-pressed: inset 0 2px 3px rgb(0 0 0 / 0.35);
+  --shadow-pop: 0 18px 44px -14px rgb(0 0 0 / 0.55), 0 2px 8px rgb(0 0 0 / 0.25);
 }
 
 @layer base {
@@ -159,9 +216,7 @@
   }
 
   body {
-    background:
-      radial-gradient(120% 80% at 50% 0%, #26242a 0%, var(--surface-0) 60%),
-      var(--surface-0);
+    background: var(--surface-0);
     color: var(--ink);
     font-feature-settings: "tnum" 1;
   }
@@ -176,86 +231,40 @@
   }
 
   ::selection {
-    background: color-mix(in srgb, var(--screen-edge) 55%, transparent);
+    background: color-mix(in srgb, var(--signal) 35%, transparent);
   }
 }
 
-@utility glow-text {
-  text-shadow: 0 0 8px color-mix(in srgb, currentColor 60%, transparent);
-}
-
-@utility crt-rim {
-  padding: 9px;
-  border-radius: 32px;
-  background: linear-gradient(180deg, #121115, #0c0b0e);
-  box-shadow:
-    inset 0 2px 6px rgb(0 0 0 / 0.8),
-    0 1px 0 rgb(255 255 255 / 0.06),
-    0 -1px 0 rgb(0 0 0 / 0.6);
-
-  @media (max-width: 47.99rem) {
-    padding: 7px;
-    border-radius: 24px;
-  }
-}
-
-/* Scanlines and the vignette are background layers, under the content, so they never dim text. */
-@utility crt-glass {
-  --surface-0: var(--glass);
-  --surface-1: var(--glass-lit);
-  --surface-2: #111d38;
-  --surface-sunken: #070d1c;
+@utility screen {
+  --surface-0: var(--screen);
+  --surface-1: var(--screen-lit);
+  --surface-2: var(--screen-lit);
+  --surface-sunken: var(--screen);
   --ink: var(--screen-ink);
   --ink-muted: var(--screen-muted);
-  --ink-faint: var(--screen-muted);
-  --line: rgb(90 130 210 / 0.24);
+  --line: var(--screen-line-strong);
   --line-strong: var(--screen-edge);
-  --shadow-raised: none;
-  --shadow-pop: 0 0 0 1px var(--screen-edge), 0 18px 44px -14px rgb(0 0 0 / 0.9);
+  --focus: var(--screen-ink);
+  --edge-light: transparent;
+  --edge-dark: transparent;
 
-  border-radius: 26px / 24px;
-  color: var(--screen-ink);
-  background:
-    repeating-linear-gradient(180deg, transparent 0 2px, rgb(0 0 0 / 0.17) 2px 3px),
-    radial-gradient(70% 55% at 22% 0%, rgb(140 175 255 / 0.07), transparent 70%),
-    radial-gradient(85% 90% at 50% 48%, var(--glass-lit) 0%, #08101f 55%, var(--glass) 100%);
-  box-shadow: inset 0 0 40px 4px rgb(0 0 0 / 0.65);
-
-  @media (max-width: 47.99rem) {
-    border-radius: 18px;
-    box-shadow: inset 0 0 24px 2px rgb(0 0 0 / 0.6);
-  }
-}
-
-@utility glass-well {
-  background: radial-gradient(120% 120% at 50% 40%, var(--glass-lit), var(--glass));
-  box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.7);
+  background-color: var(--screen);
   color: var(--screen-ink);
 }
 
-/* The canvas draws the centre line, so the graticule is only the grid. */
-@utility graticule {
-  background-color: rgb(10 20 40 / 0.6);
-  background-image:
-    linear-gradient(90deg, var(--graticule) 1px, transparent 1px),
-    linear-gradient(180deg, var(--graticule) 1px, transparent 1px);
-  background-size: 33px 100%, 100% 15px;
-  background-position: -1px 0, 0 -1px;
-  box-shadow: inset 0 0 0 1px rgb(90 130 210 / 0.22);
+/* The recess a screen sits in. */
+@utility screen-rim {
+  border-radius: 10px;
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / 0.5),
+    0 1px 0 var(--edge-light),
+    0 -1px 0 var(--edge-dark);
 }
 
 @utility fader-cap {
-  border: 1px solid #0d0c0f;
-  background: repeating-linear-gradient(90deg, #d9d4ca 0 2px, #9f9a91 2px 3px);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
-}
-
-@utility beam {
-  background-image: linear-gradient(90deg, rgb(200 222 255 / 0.06), rgb(200 222 255 / 0.2) 50%, rgb(200 222 255 / 0.06));
-  box-shadow:
-    inset 2px 0 0 var(--beam),
-    inset -2px 0 0 var(--beam),
-    0 0 14px 1px rgb(170 205 255 / 0.4);
+  border: 1px solid rgb(0 0 0 / 0.55);
+  background: repeating-linear-gradient(90deg, #f4f1ea 0 2px, #aaa59b 2px 3px);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
 }
 
 /*

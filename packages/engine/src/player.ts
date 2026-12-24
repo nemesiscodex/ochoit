@@ -6,8 +6,8 @@ import { getMutedMask, getSongUnits, getTrack, getUnitsPerSecond, type Note, typ
 type VoiceState = {
   /** Keys held by the player, oldest first. The newest one sounds. */
   held: { pitch: number; params: Params }[];
-  /** The song note now sounding and how much of it is left. */
-  playing: { note: Note; unitsLeft: number } | null;
+  /** The song note now sounding, and its end measured from the start of the current frame. */
+  playing: { note: Note; unitsToEnd: number } | null;
 };
 
 export type PlayOptions = {
@@ -26,13 +26,13 @@ export class Player {
   readonly spec: MachineSpec;
   private readonly voices: VoiceState[];
   private readonly samplesPerTick: number;
-  private readonly speakerLeft: readonly Filter[];
-  private readonly speakerRight: readonly Filter[];
+  private readonly speaker: readonly Filter[];
   private song: Song;
   private samplesToTick: number;
   private running = false;
   /** In song units. Negative while counting in. */
   private position = 0;
+  private loops = 0;
   private metronome = false;
   private click: { samplesLeft: number; hz: number } = { samplesLeft: 0, hz: 0 };
 
@@ -47,8 +47,7 @@ export class Player {
     this.voices = this.spec.voices.map(() => ({ held: [], playing: null }));
     this.samplesPerTick = sampleRate / this.spec.tickHz;
     this.samplesToTick = this.samplesPerTick;
-    this.speakerLeft = this.createSpeaker();
-    this.speakerRight = this.createSpeaker();
+    this.speaker = this.createSpeaker();
     this.core.loadBanks(song.banks);
     this.core.setMuted(getMutedMask(song));
   }
@@ -57,8 +56,14 @@ export class Player {
     return this.running;
   }
 
-  get currentPosition() {
-    return this.position;
+  /** Song units played since the first beat, growing across loops. Exact to the sample, though notes move per frame. */
+  get elapsed() {
+    const ahead = this.running ? (this.samplesToTick / this.samplesPerTick) * this.unitsPerTick : 0;
+    return this.loops * getSongUnits(this.song) + this.position - ahead;
+  }
+
+  private get unitsPerTick() {
+    return getUnitsPerSecond(this.song) / this.spec.tickHz;
   }
 
   setSong(song: Song) {
@@ -90,6 +95,7 @@ export class Player {
     const beatUnits = getSongUnits({ steps: this.song.stepsPerBeat });
     this.voices.forEach((_, index) => this.endNote(index));
     this.position = countInBeats > 0 ? -countInBeats * beatUnits : from % getSongUnits(this.song);
+    this.loops = 0;
     this.running = true;
     // Start on the next sample rather than up to a frame later.
     this.samplesToTick = 0;
@@ -164,28 +170,34 @@ export class Player {
     }
 
     const songUnits = getSongUnits(this.song);
-    const step = getUnitsPerSecond(this.song) / this.spec.tickHz;
+    const step = this.unitsPerTick;
     const from = this.position;
     const to = from + step;
 
     this.voices.forEach((voice, index) => {
-      // Let go one frame early, or two equal notes in a row would run together into one.
-      if (voice.playing !== null && (voice.playing.unitsLeft -= step) < step) {
+      // Let go one frame before the next note could start, or two equal notes in a row would sound like one.
+      if (voice.playing !== null && (voice.playing.unitsToEnd -= step) < 2 * step) {
         this.endNote(index);
       }
     });
 
-    this.startNotes(from, Math.min(to, songUnits));
+    this.startNotes(from, Math.min(to, songUnits), 0);
 
     if (to >= songUnits) {
-      this.startNotes(0, to - songUnits);
+      this.startNotes(0, to - songUnits, songUnits - from);
     }
 
     this.startClick(from, to);
-    this.position = to >= songUnits ? to - songUnits : to;
+    this.position = to;
+
+    if (to >= songUnits) {
+      this.position -= songUnits;
+      this.loops += 1;
+    }
   }
 
-  private startNotes(from: number, to: number) {
+  /** `wait` is how far into the current frame `from` is. */
+  private startNotes(from: number, to: number, wait: number) {
     this.voices.forEach((voice, index) => {
       if (voice.held.length > 0) {
         return;
@@ -193,7 +205,7 @@ export class Player {
 
       for (const note of this.getNotes(index)) {
         if (note.at >= from && note.at < to) {
-          voice.playing = { note, unitsLeft: note.length };
+          voice.playing = { note, unitsToEnd: wait + note.at - from + note.length };
           this.core.noteOn(index, note.pitch, note.params);
         }
       }
@@ -241,8 +253,10 @@ export class Player {
 
     for (let index = 0; index < left.length; index += 1) {
       if (this.song.speaker) {
-        left[index] = runFilters(this.speakerLeft, left[index]!) * 1.4;
-        right[index] = runFilters(this.speakerRight, right[index]!) * 1.4;
+        // One small speaker, so both sides come out of the middle.
+        const sound = runFilters(this.speaker, (left[index]! + right[index]!) / 2) * 1.4;
+        left[index] = sound;
+        right[index] = sound;
       }
 
       if (this.click.samplesLeft > 0) {
