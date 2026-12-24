@@ -12,7 +12,8 @@
 :root {
   color-scheme: dark;
 
-  --surface-0: #14121b;
+  --shop: #14121b;
+  --surface-0: var(--shop);
   --surface-1: #1d1a27;
   --surface-2: #2a2637;
   --surface-sunken: #0e0c14;
@@ -143,6 +144,7 @@
 
   --ease-snap: cubic-bezier(0.23, 1, 0.32, 1);
 
+  --color-shop: var(--shop);
   --color-surface-0: var(--surface-0);
   --color-surface-1: var(--surface-1);
   --color-surface-2: var(--surface-2);
