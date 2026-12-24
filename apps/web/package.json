@@ -12,6 +12,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@ochoit/engine": "workspace:*",
     "@ochoit/env": "workspace:*",
     "@ochoit/ui": "workspace:*",
     "@tailwindcss/vite": "^4.1.18",
@@ -30,6 +31,7 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "tailwindcss": "catalog:",
+    "three": "0.182.0",
     "vite-tsconfig-paths": "^5.1.4",
     "zod": "catalog:"
   },
@@ -42,6 +44,7 @@
     "@types/pako": "^2.0.4",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "@types/three": "0.182.0",
     "@vitejs/plugin-react": "^5.0.4",
     "alchemy": "catalog:",
     "jsdom": "^26.0.0",

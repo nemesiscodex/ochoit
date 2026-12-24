@@ -1,0 +1,28 @@
+{
+  "name": "@ochoit/engine",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./web": "./src/web/index.ts",
+    "./worklet": "./src/web/studio.worklet.ts"
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit",
+    "test": "vitest run",
+    "verify": "pnpm run check-types && pnpm run test"
+  },
+  "dependencies": {
+    "ochoit-lib": "workspace:*",
+    "pako": "^2.1.0",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@ochoit/config": "workspace:*",
+    "@types/node": "^25.5.0",
+    "@types/pako": "^2.0.4",
+    "typescript": "^5",
+    "vitest": "^4.1.0"
+  }
+}
