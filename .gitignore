@@ -42,6 +42,7 @@ lerna-debug.log*
 .alchemy
 
 # Testing
+.tear-failures
 coverage
 .nyc_output
 

@@ -6,6 +6,7 @@
     "build": "vite build",
     "check-types": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
+    "test:tear": "tear test --runs 1500",
     "verify": "pnpm run check-types && pnpm run test",
     "serve": "vite preview",
     "dev:bare": "vite dev",
@@ -28,6 +29,7 @@
     "vite-tsconfig-paths": "^5.1.4"
   },
   "devDependencies": {
+    "@anomaly/tear": "0.4.0",
     "@cloudflare/vite-plugin": "^1.17.1",
     "@ochoit/config": "workspace:*",
     "@testing-library/dom": "^10.4.0",

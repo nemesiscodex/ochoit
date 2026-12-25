@@ -11,6 +11,7 @@
   "scripts": {
     "check-types": "tsc --noEmit",
     "test": "vitest run",
+    "test:tear": "bun test ./tear/export.property.ts",
     "verify": "pnpm run check-types && pnpm run test"
   },
   "dependencies": {
@@ -19,6 +20,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@anomaly/tear": "0.4.0",
     "@ochoit/config": "workspace:*",
     "@types/node": "^25.5.0",
     "@types/pako": "^2.0.4",
